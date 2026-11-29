@@ -1,6 +1,45 @@
 // @ts-nocheck
 // AUTOMATISCH ERZEUGT mit `npm run build:server` – nicht von Hand ändern.
 // Quelle: server/aufgaben.ts (+ src/notes/daily, gemeinsam mit der App). Im Supabase-Editor komplett einfügen.
+// src/notes/daily/shiftCheck.ts
+const MIN_TASKS = 3;
+const MIN = 6e4;
+function workDays(shifts) {
+	const by = /* @__PURE__ */ new Map();
+	for (const s of shifts) {
+		const start = Date.parse(s.starts_at);
+		const end = Date.parse(s.ends_at);
+		if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+		const d = by.get(s.user_id) ?? {
+			userId: s.user_id,
+			start,
+			end,
+			locationIds: []
+		};
+		d.start = Math.min(d.start, start);
+		d.end = Math.max(d.end, end);
+		if (s.location_id && !d.locationIds.includes(s.location_id)) d.locationIds.push(s.location_id);
+		by.set(s.user_id, d);
+	}
+	return [...by.values()];
+}
+/** Welche Prüfung ist gerade dran? (höchstens eine je Person und Lauf; doppelt verhindert das Protokoll) */
+function dueCheck(day, now) {
+	if (now >= day.end) return now < day.end + 360 * MIN ? "end" : null;
+	if (now >= day.start + 180 * MIN) return "s3h";
+	if (now >= day.start + 30 * MIN) return "s30";
+	return null;
+}
+/** Muss gemeldet werden? */
+const needsAlert = (kind, planned, done) => kind === "end" ? done < 3 : planned < 3;
+const EMPLOYEE_PUSH = {
+	title: "Tägliche Aufgaben",
+	body: "Bitte denk an die täglichen Aufgaben :)"
+};
+function alertText(kind, who) {
+	return kind === "s3h" ? `⏰ ${who.name} (${who.studio}): 3 Std. nach Schichtbeginn erst ${who.planned} von ${3} Tagesaufgaben geplant.` : `📋 ${who.name} (${who.studio}) hat heute nur ${who.done} von ${3} Tagesaufgaben erledigt (${who.planned} geplant).`;
+}
+
 // src/notes/gamification/focus.ts
 const FOCUS_KEY = "__focus";
 const MAX_FOCUS = 3;
@@ -893,6 +932,8 @@ function dailyStatus(input) {
 		overdue: present.reduce((n, p) => n + p.due.filter((t) => t.due.slice(0, 10) < day).length, 0)
 	};
 }
+/** Tagesstand einer einzelnen Person (aus derselben Berechnung) */
+const personDay = (status, userId) => status.all.find((p) => p.member.id === userId);
 
 // src/notes/studio/period.ts
 /** ISO-Kalenderwoche (Montag–Sonntag) */
@@ -1680,6 +1721,84 @@ async function tick(cfg, db, at) {
 		sent
 	};
 }
+/** Push (und Glocke) an eine Clock-In-Person (users.id) */
+const push = (db, user, title, body, ref) => db.rpc("note_push", {
+	p_user: user,
+	p_title: title,
+	p_body: body,
+	p_ref: ref
+}).catch((e) => console.error(`Push an ${user}: ${e.message}`));
+async function shiftTasks(cfg, db, at) {
+	if (cfg.off) return { skipped: "AUFGABEN_TELEGRAM_AUS ist gesetzt" };
+	const nowDate = at ? new Date(at) : /* @__PURE__ */ new Date();
+	const now = nowDate.getTime();
+	const day = berlinNow(nowDate).day;
+	const shifts = await db.get(`shifts?select=user_id,location_id,starts_at,ends_at&shift_type=eq.work&shift_date=eq.${day}`);
+	const due = workDays(shifts).map((d) => ({
+		d,
+		kind: dueCheck(d, now)
+	})).filter((x) => x.kind !== null);
+	if (!due.length) return {
+		day,
+		checked: 0
+	};
+	const [pages, members, studios, plan, users, leads] = await Promise.all([
+		loadPages(db),
+		loadMembers(db),
+		db.get("locations?select=id,name"),
+		loadPlan(db, day),
+		db.get("users?select=id,auth_user_id,first_name,last_name,is_test&is_active=eq.true"),
+		db.get("location_managers?select=user_id,location_id")
+	]);
+	const studioName = (id) => studios.find((s) => s.id === id)?.name ?? "Ohne Studio";
+	const status = dailyStatus({
+		day,
+		pages,
+		members,
+		plan,
+		studioName
+	});
+	const activeIds = new Set(users.map((u) => u.id));
+	const results = [];
+	for (const { d, kind } of due) {
+		const u = users.find((x) => x.id === d.userId);
+		if (!u?.auth_user_id || u.is_test) continue;
+		const p = personDay(status, u.auth_user_id);
+		if (!p || p.absent) continue;
+		const planned = p.focus.length;
+		const done = p.done;
+		if (!needsAlert(kind, planned, done)) continue;
+		if (await db.insert("note_notify_log", {
+			kind: `${kind}:${u.id}`,
+			day
+		}) === "exists") continue;
+		results.push({
+			who: p.member.name,
+			kind,
+			planned,
+			done
+		});
+		if (kind === "s30") {
+			await push(db, u.id, EMPLOYEE_PUSH.title, EMPLOYEE_PUSH.body, `aufgaben:s30:${day}`);
+			continue;
+		}
+		const studio = d.locationIds.map(studioName).join(" / ") || studioName(p.member.studioId);
+		const text = alertText(kind, {
+			name: p.member.name,
+			studio,
+			planned,
+			done
+		});
+		await sendTo(cfg, cfg.recipients.recipients, text);
+		const toLeads = [...new Set(leads.filter((l) => d.locationIds.includes(l.location_id) && l.user_id !== u.id && activeIds.has(l.user_id)).map((l) => l.user_id))];
+		for (const lead of toLeads) await push(db, lead, `Tagesaufgaben: ${u.first_name ?? p.member.name}`, text, `aufgaben:${kind}:${u.id}:${day}`);
+	}
+	return {
+		day,
+		checked: due.length,
+		alerts: results
+	};
+}
 /** Wochenranking (Vorwoche) als Text */
 async function buildRanking(db, day) {
 	const info = lastWeek(day);
@@ -1855,6 +1974,7 @@ async function handle(req) {
 		const body = await req.json();
 		switch (body.action) {
 			case "tick": return json(await tick(cfg, db, typeof body.at === "string" ? body.at : void 0));
+			case "shift_tasks": return json(await shiftTasks(cfg, db, typeof body.at === "string" ? body.at : void 0));
 			case "reminder": return json(await manualReminder(cfg, db, body));
 			case "focus_new": return json(await focusNew(cfg, db, body));
 			case "proof_new": return json(await proofNew(cfg, db, body));
