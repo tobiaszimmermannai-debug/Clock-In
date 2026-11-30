@@ -129,7 +129,7 @@ export function PortalApp(props: { stampToken?: string; pcToken?: string; qrToke
   }, [load]);
 
   // Erinnerung an offene Aufgaben: einmal am Tag beim Öffnen (nicht mitten im Stempeln per QR)
-  const showReminder = Boolean(me) && !props.stampToken && !props.pcToken && !props.qrToken && reminderDay !== berlinDate();
+  const showReminder = Boolean(me) && me?.role !== "admin" && !props.stampToken && !props.pcToken && !props.qrToken && reminderDay !== berlinDate();
 
   if (offline && !me) {
     return (
