@@ -11,7 +11,7 @@ const Feierabend = lazy(() => import("../notes/feierabend"));
 
 export function ShiftReportForm(props: { db: SupabaseClient; firstName: string; onSaved: () => void }) {
   // Eingetipptes überlebt Neuladen/Reiterwechsel
-  const [values, setValues] = useState<ReportValues>(() => ({ ...emptyReport, ...(reportDraft<ReportValues>() ?? {}) }) as ReportValues);
+  const [values, setValues] = useState<ReportValues>(() => ({ ...emptyReport(), ...(reportDraft<ReportValues>() ?? {}) }) as ReportValues);
   useEffect(() => saveReportDraft(values), [values]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
