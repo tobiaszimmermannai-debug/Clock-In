@@ -357,7 +357,7 @@ export function Stamp(props: { me: Me; token?: string; onTokenUsed: () => void; 
           <Notice tone="warn">Früher gegangen – {approvers()} entscheiden, wie die restliche Zeit zählt. Gute Besserung, falls du krank bist!</Notice>
         )}
         {phase.event === "clock_in" && <WeeklyPodium db={portalDb} userKey={props.me.id} />}
-        {(phase.event === "clock_in" || phase.event === "break_start") && props.onOpenTasks && (
+        {(phase.event === "clock_in" || phase.event === "break_start") && props.onOpenTasks && props.me.role !== "admin" && (
           <TaskReminder db={portalDb} reason={phase.event === "break_start" ? "break" : "clock_in"} onOpen={props.onOpenTasks} />
         )}
         <button type="button" className="btn btn-primary btn-block" onClick={() => setPhase({ kind: "idle" })}>Fertig</button>
