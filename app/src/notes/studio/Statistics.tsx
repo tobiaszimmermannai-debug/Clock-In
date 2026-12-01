@@ -1,6 +1,6 @@
 // Reiter „Statistik“: Kennzahlen aus dem Ausstempeln (shift_reports).
 // Jede Person sieht nur die eigenen Zahlen (Tag, Woche, Monat, Alltime). Tobias & Dominik (Admin) sehen alle
-// in einer Tabelle (sortieren, filtern, Zeitraum wählbar); die Studioleitung ihr Heimatstudio (RLS).
+// in einer Tabelle (sortieren, filtern, Zeitraum wählbar). Alle anderen – auch die Studioleitung – nur die eigenen (RLS).
 import { useEffect, useMemo, useState } from "react";
 import { weekStart } from "../gamification/stats";
 import { useNotes } from "../state";
@@ -67,7 +67,7 @@ export function StatisticsTab() {
     <div className="nk-stats">
       {error && <p className="nk-stats-error">{error}</p>}
       <MyStatistics reports={reports.filter((r) => r.authUserId === notes.me.id)} />
-      {notes.access.oversee && <TeamStatistics reports={reports} />}
+      {notes.access.admin && <TeamStatistics reports={reports} />}
     </div>
   );
 }

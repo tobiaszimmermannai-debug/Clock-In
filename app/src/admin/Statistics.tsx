@@ -25,7 +25,8 @@ const PERIODS: { id: Period; label: string }[] = [
 
 export function Statistics({ profile }: { profile: Profile }) {
   const isAdmin = profile.role === "admin";
-  const [area, setArea] = useState<"reports" | "hours">("reports");
+  // Zahlen beim Ausstempeln (Gesamtübersicht) nur für Admins – Studioleitung sieht hier nur Stunden & Abwesenheit
+  const [area, setArea] = useState<"reports" | "hours">(isAdmin ? "reports" : "hours");
   const today = berlinDate();
   const [period, setPeriod] = useState<Period>("month");
   const [offset, setOffset] = useState(0);
@@ -111,8 +112,10 @@ export function Statistics({ profile }: { profile: Profile }) {
         subtitle={isAdmin ? "Alle Studios" : `Dein Studio${locations.length > 1 ? "s" : ""}`}
         actions={area === "reports" ? <button type="button" className="btn btn-outline" disabled={!table.list.length} onClick={exportCsv}>Export (Excel)</button> : undefined}
       />
-      <Segmented label="Bereich" value={area} onChange={setArea} fill
-        options={[{ id: "reports", label: "Zahlen beim Ausstempeln" }, { id: "hours", label: "Stunden & Abwesenheit" }]} />
+      {isAdmin && (
+        <Segmented label="Bereich" value={area} onChange={setArea} fill
+          options={[{ id: "reports", label: "Zahlen beim Ausstempeln" }, { id: "hours", label: "Stunden & Abwesenheit" }]} />
+      )}
       <Segmented label="Zeitraum" value={period} onChange={(p) => { setPeriod(p); setOffset(0); }} fill options={PERIODS} />
       {period !== "all" && (
         <div className="weeknav">

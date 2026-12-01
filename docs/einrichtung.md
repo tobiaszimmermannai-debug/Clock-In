@@ -152,6 +152,7 @@ Testeintrag danach löschen: `delete from public.time_logs where note = 'Test';`
 63. `supabase/migrations/20261203090000_photo_required.sql` (Fotonachweis bei allen Aufgaben pro Mitarbeiter (users.photo_required, set_photo_required))
 64. `supabase/migrations/20261204090000_shift_tasks_check.sql` (Alle 30 Min.: Push nach 30 Min., Meldung nach 3 Std. und nach Schichtende (weniger als 3 Tagesaufgaben))
 65. `supabase/migrations/20261205090000_report_sales.sql` (4 neue Kennzahlen beim Ausstempeln: Probetrainings, Drinks, Metabolic Restarts, Trainingsbekleidung)
+66. `supabase/migrations/20261206090000_report_admin_only.sql` (Ausstempel-Zahlen: jeder sieht nur die eigenen, alle sehen nur Tobias und Dominik)
 
 Danach `select jobname, schedule from cron.job;` → Zeilen `clockin-hourly` (Auto-Checkout, 18-Uhr-Abfrage,
 Wochenbericht) und `clockin-staffing` (Studio besetzt?). Fehlen sie: **Integrations → Cron** aktivieren und
