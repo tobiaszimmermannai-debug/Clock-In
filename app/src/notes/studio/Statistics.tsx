@@ -6,7 +6,7 @@ import { weekStart } from "../gamification/stats";
 import { useNotes } from "../state";
 import type { ShiftReport } from "../types";
 import { addDays, isoDay, today } from "../util";
-import { REPORT_FIELDS, type ReportKey, reportSum, sumReports } from "./report";
+import { breakableLabel, REPORT_FIELDS, type ReportKey, reportSum, sumReports } from "./report";
 
 type Period = "day" | "week" | "month" | "all";
 const PERIODS: { id: Period; label: string }[] = [
@@ -170,7 +170,7 @@ function TeamStatistics(props: { reports: ShiftReport[] }) {
               {head("count", "Abgaben")}
               {REPORT_FIELDS.map((f) => <th key={f.key} aria-sort={sort.key === f.key ? (sort.desc ? "descending" : "ascending") : "none"}>
                 <button type="button" title={f.label} onClick={() => setSort((s) => ({ key: f.key, desc: s.key === f.key ? !s.desc : true }))}>
-                  {f.short} {sort.key === f.key ? (sort.desc ? "▼" : "▲") : ""}
+                  {breakableLabel(f.short)} {sort.key === f.key ? (sort.desc ? "▼" : "▲") : ""}
                 </button>
               </th>)}
               {head("sum", "Summe")}

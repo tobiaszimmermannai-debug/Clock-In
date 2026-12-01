@@ -1064,6 +1064,7 @@ select.nk-input { padding-right: 4px; }
 .nk-stats-table-wrap { overflow-x: auto; }
 .nk-stats-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .nk-stats-table th, .nk-stats-table td { padding: 6px 8px; border-bottom: 1px solid var(--nk-line); text-align: left; white-space: nowrap; }
+.nk-stats-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
 .nk-stats-table th button { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; color: inherit; }
 .nk-stats-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 

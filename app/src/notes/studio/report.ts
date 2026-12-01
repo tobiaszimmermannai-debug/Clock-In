@@ -17,6 +17,10 @@ export const REPORT_FIELDS = [
   { key: "apparel_sold", label: "Verkaufte Trainingsbekleidung (Teile)", short: "Bekleidung" },
 ] as const;
 
+/** Spaltenkopf mit Umbruchstellen (nach „/“, weiche Trennung bei langen Wörtern) – nur für die Anzeige, nicht für den Export */
+export const breakableLabel = (label: string) =>
+  label.replace("/", "/\u200B").replace(/\b(Direkt|Probe|Well|Ehe)(?=\p{Ll}{3})/gu, "$1\u00AD");
+
 export type ReportKey = (typeof REPORT_FIELDS)[number]["key"];
 export type ReportValues = Record<ReportKey, number>;
 

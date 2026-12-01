@@ -6,6 +6,7 @@ import { Empty, Notice, PageHeader, Segmented, StudioFilter } from "../component
 import { berlinDate, berlinToISO } from "../lib/dates";
 import { dbMessage } from "../lib/errors";
 import { REPORT_FIELDS, type ReportKey } from "../lib/shiftReport";
+import { breakableLabel } from "../notes/studio/report";
 import { groupReports, type Period, periodRange, type ReportRow, type StatRow, toCsv, totalRow } from "../lib/statistics";
 import { adminDb } from "../lib/supabase";
 import { type Location, studioShort } from "../lib/types";
@@ -89,7 +90,7 @@ export function Statistics({ profile }: { profile: Profile }) {
   const header = (key: SortKey, label: string, title?: string) => (
     <th key={key} title={title} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
       <button type="button" onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== "label" }))}>
-        {label}{sort.key === key ? (sort.desc ? " ▾" : " ▴") : ""}
+        {breakableLabel(label)}{sort.key === key ? (sort.desc ? " ▾" : " ▴") : ""}
       </button>
     </th>
   );
@@ -182,7 +183,7 @@ export function Statistics({ profile }: { profile: Profile }) {
           </table>
         </div>
       )}
-      <p className="muted small">Spaltenkopf antippen zum Sortieren. Am Handy die Tabelle seitlich wischen.</p>
+      <p className="muted small">Spaltenkopf antippen zum Sortieren. Passt die Tabelle nicht auf den Bildschirm, seitlich wischen bzw. scrollen.</p>
       </>}
     </>
   );
