@@ -1,4 +1,4 @@
-// Ausstempel-Statistik: 14 Kennzahlen je Schicht – Wortlaut vorgegeben, gleich in Formular, Statistik und Export.
+// Ausstempel-Statistik: 13 Kennzahlen (PT = Probetraining; Spalte trials_booked bleibt in der Datenbank, wird nicht mehr abgefragt) je Schicht – Wortlaut vorgegeben, gleich in Formular, Statistik und Export.
 // (Clock-In nutzt diese Liste für das Formular beim „Gehen“; Spalten in public.shift_reports.)
 export const REPORT_FIELDS = [
   { key: "trainings", label: "Gegebene Trainings (einzelne Personen)", short: "Trainings" },
@@ -11,7 +11,6 @@ export const REPORT_FIELDS = [
   { key: "called_wellpass", label: "Angerufene Wellpassler", short: "Wellpassler" },
   { key: "called_leads", label: "Angerufene Interessenten/Leads", short: "Interessenten/Leads" },
   { key: "pts_booked", label: "Ausgemachte PTs", short: "PTs ausgemacht" },
-  { key: "trials_booked", label: "Ausgemachte Probetrainings", short: "Probetrainings" },
   { key: "drinks_sold", label: "Verkaufte Drinks", short: "Drinks" },
   { key: "metabolic_sold", label: "Verkaufte Metabolic Restarts", short: "Metabolic Restart" },
   { key: "apparel_sold", label: "Verkaufte Trainingsbekleidung (Teile)", short: "Bekleidung" },

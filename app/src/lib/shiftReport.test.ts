@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ALL_ZERO_TEXT, emptyReport, REPORT_FIELDS, reportProblem } from "./shiftReport";
 
 describe("Ausstempel-Statistik", () => {
-  it("hat 14 Felder mit dem vorgegebenen Wortlaut", () => {
-    expect(REPORT_FIELDS).toHaveLength(14);
+  it("hat 13 Felder mit dem vorgegebenen Wortlaut", () => {
+    expect(REPORT_FIELDS).toHaveLength(13);
     expect(REPORT_FIELDS.map((f) => f.label)).toContain("Angerufene Wellpassler");
     expect(REPORT_FIELDS.map((f) => f.label)).toContain("Angerufene Interessenten/Leads");
   });

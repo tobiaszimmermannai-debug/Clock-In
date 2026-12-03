@@ -3,7 +3,7 @@ import { groupReports, periodRange, toCsv, totalRow, type ReportRow } from "./st
 
 const row = (user: string, loc: string, trainings: number, kvs: number): ReportRow => ({
   user_id: user, location_id: loc, created_at: "2026-11-17T18:00:00Z",
-  trainings, kvs, pts_given: 0, direct_contacts: 0, vip_contacts: 0, flyers: 0, called_former: 0, called_wellpass: 0, called_leads: 0, pts_booked: 0, trials_booked: 0, drinks_sold: 0, metabolic_sold: 0, apparel_sold: 0,
+  trainings, kvs, pts_given: 0, direct_contacts: 0, vip_contacts: 0, flyers: 0, called_former: 0, called_wellpass: 0, called_leads: 0, pts_booked: 0, drinks_sold: 0, metabolic_sold: 0, apparel_sold: 0,
 });
 
 describe("Statistik", () => {
@@ -20,6 +20,6 @@ describe("Statistik", () => {
     expect(a).toMatchObject({ shifts: 2, sum: 9 });
     expect(a.values.trainings).toBe(8);
     expect(totalRow(rows)).toMatchObject({ shifts: 3, sum: 13 });
-    expect(toCsv(rows, "Person").split("\r\n")[1]).toBe("a;2;8;1;0;0;0;0;0;0;0;0;0;0;0;0;9");
+    expect(toCsv(rows, "Person").split("\r\n")[1]).toBe("a;2;8;1;0;0;0;0;0;0;0;0;0;0;0;9");
   });
 });

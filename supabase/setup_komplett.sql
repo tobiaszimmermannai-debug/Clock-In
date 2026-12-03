@@ -10099,4 +10099,12 @@ create trigger herold_sync after insert on public.herold_dates
 revoke execute on function private.is_studio_lead(uuid), private.herold_sync(uuid), private.herold_users_trg(),
   private.herold_managers_trg(), private.herold_dates_trg() from public, anon, authenticated;
 
+-- =============================================================================
+-- Clock-In · „Ausgemachte Probetrainings“ war doppelt („Ausgemachte PTs“ = Probetrainings)
+-- =============================================================================
+-- Das Feld wird nicht mehr abgefragt. Bereits eingetragene Werte zählen zu „Ausgemachte PTs“ (Spalte bleibt, = 0).
+-- (Mehrfach ausführbar.)
+-- =============================================================================
+update public.shift_reports set pts_booked = pts_booked + trials_booked, trials_booked = 0 where trials_booked > 0;
+
 select '✅ Clock-In Datenbank eingerichtet' as status, count(*) as studios from public.locations;

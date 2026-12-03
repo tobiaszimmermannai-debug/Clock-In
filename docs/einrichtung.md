@@ -154,6 +154,7 @@ Testeintrag danach löschen: `delete from public.time_logs where note = 'Test';`
 65. `supabase/migrations/20261205090000_report_sales.sql` (4 neue Kennzahlen beim Ausstempeln: Probetrainings, Drinks, Metabolic Restarts, Trainingsbekleidung)
 66. `supabase/migrations/20261206090000_report_admin_only.sql` (Ausstempel-Zahlen: jeder sieht nur die eigenen, alle sehen nur Tobias und Dominik)
 67. `supabase/migrations/20261207090000_herold_auto.sql` (Studioleitung bekommt die festen Herold-Termine automatisch; wer keine Studioleitung mehr ist, verliert die künftigen)
+68. `supabase/migrations/20261208090000_report_trials_merge.sql` (Doppeltes Feld entfernt; eingetragene Probetrainings zählen zu Ausgemachte PTs)
 
 Danach `select jobname, schedule from cron.job;` → Zeilen `clockin-hourly` (Auto-Checkout, 18-Uhr-Abfrage,
 Wochenbericht) und `clockin-staffing` (Studio besetzt?). Fehlen sie: **Integrations → Cron** aktivieren und
