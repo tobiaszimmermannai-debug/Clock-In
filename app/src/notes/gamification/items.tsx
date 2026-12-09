@@ -618,8 +618,9 @@ const H = (id: string, name: string, color: string, streak: string, draw: (c: st
 const FEM_HAIR = new Set(["long", "ponytail", "braids", "bob", "bun", "spacebuns", "boxbraids"]);
 
 /** Blitzi-Frau: Wimpern, Rouge und – wenn kein Oberteil getragen wird – ein Sport-BH */
-function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean): Layers & { over?: ReactNode } {
-  const lashes = (
+function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean, hasGlasses: boolean): Layers & { over?: ReactNode } {
+  // mit Brille keine Wimpern – sonst wirkt die Brille verdeckt
+  const lashes = hasGlasses ? null : (
     <g stroke={O} strokeWidth="2" strokeLinecap="round" fill="none">
       {[-1, 1].map((s) =>
         [-75, -45, -18].map((deg, i) => {
@@ -638,11 +639,12 @@ function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean): Layers 
   const neck = lerp(y1, y2, 0.45);
   const w = Math.max(a.chest.rx, a.bellyRx * 0.7) * 0.55;
   // Oberweite: zwei runde Formen auf der Brust, wachsen mit dem Körper mit
-  const bust = { x: w * 0.5, y: lerp(neck, y2, 0.5), rx: Math.max(7, w * 0.55), ry: Math.max(6, (y2 - neck) * 0.62) };
+  const bust = { x: w * 0.48, y: lerp(neck, y2, 0.5), rx: Math.max(6, w * 0.42), ry: Math.max(4, (y2 - neck) * 0.4) };
+  // nur zwei sanfte Bögen – angedeutet, nicht betont
   const bustLines = (color: string, op: number) => (
-    <g clipPath={`url(#${a.torsoClip})`} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" opacity={op}>
+    <g clipPath={`url(#${a.torsoClip})`} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" opacity={op}>
       {[-1, 1].map((s) => (
-        <path key={s} d={`M${s * (bust.x + bust.rx * 0.95)} ${bust.y - bust.ry * 0.2} Q${s * (bust.x + bust.rx * 0.8)} ${bust.y + bust.ry * 1.05} ${s * bust.x} ${bust.y + bust.ry} Q${s * bust.rx * 0.25} ${bust.y + bust.ry} ${s * 1.5} ${bust.y + bust.ry * 0.45}`} />
+        <path key={s} d={`M${s * (bust.x + bust.rx)} ${bust.y} Q${s * bust.x} ${bust.y + bust.ry * 1.4} ${s * (bust.x - bust.rx * 0.85)} ${bust.y + bust.ry * 0.3}`} />
       ))}
     </g>
   );
@@ -655,9 +657,7 @@ function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean): Layers 
       front: <g>{blush}{lashes}</g>,
       over: (
         <g>
-          <g clipPath={`url(#${a.torsoClip})`}>{shine(0.18)}</g>
-          {bustLines("#fff", 0.35)}
-          {bustLines(O, 0.6)}
+          {bustLines(O, 0.35)}
         </g>
       ),
     };
@@ -674,13 +674,11 @@ function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean): Layers 
         <g clipPath={`url(#${clip})`}>
           <rect x="-200" y={y1 - 10} width="400" height={y2 - y1 + 12} fill={col} />
           {[-1, 1].map((s) => <ellipse key={s} cx={s * a.shoulder.x} cy={a.shoulder.y} rx={a.shoulder.r * 1.2} ry={a.shoulder.r * 1.2} fill={a.skin} />)}
-          {[-1, 1].map((sd) => (
-            <ellipse key={`c${sd}`} cx={sd * bust.x} cy={bust.y} rx={bust.rx} ry={bust.ry} fill={t === 3 ? "#2e2e38" : col} stroke={t === 3 ? GOLD : O} strokeWidth="2.2" />
-          ))}
-          {shine(0.3)}
+          {shine(0.12)}
           <rect x="-200" y={y2 - 6} width="400" height="6" fill={trim} />
           {t >= 2 && <path d={`M0 ${neck + 4} V${y2 - 6}`} stroke={trim} strokeWidth="2" />}
         </g>
+        {bustLines(t === 3 ? GOLD : O, t === 3 ? 0.8 : 0.45)}
         <path d={`M${-w} ${y1} Q0 ${neck + 6} ${w} ${y1}`} stroke={O} strokeWidth="2.4" fill="none" />
         <path d={`M-200 ${y2} H200`} stroke={O} strokeWidth="2.4" />
         {[-1, 1].map((s) => (
@@ -1101,7 +1099,13 @@ export const ITEMS: Item[] = [
 
   // ------------------------------------------------------------- Brillen (10)
   I("glasses-sun", "Klassische Sonnenbrille", "glasses", "eyes", ({ a, t }) => ({
-    front: lenses(a, (cx, cy) => rr(cx, cy + 1, 17, 13, 4), "#1d1d22", t === 3 ? GOLD : "#111", 2.4),
+    front: (
+      <g>
+        {lenses(a, (cx, cy) => rr(cx, cy + 1, 17, 13, 4), "#1d1d22", "#111", t === 3 ? 3 : 2.4)}
+        {t === 3 && [-1, 1].map((s) => <circle key={s} cx={s * (a.eye.x + 9)} cy={a.eye.y - 4} r="2" fill={GOLD} stroke={O} strokeWidth="0.8" />)}
+        {t === 3 && sparkle(a.eye.x + 4, a.eye.y - 2, 3, GOLD_L)}
+      </g>
+    ),
   })),
   I("glasses-sport", "Sportbrille", "glasses", "eyes", ({ a, k, t }) => {
     const { x, y } = a.eye;
@@ -2880,7 +2884,7 @@ export function itemLayer(ids: string[] | undefined, a: Anchors, layer: Layer, u
   const worn = wornItems(ids);
   const count = (slot: Slot) => worn.filter((w) => w.item.slot === slot).length;
   // Blitzi-Frau: Sport-BH direkt auf dem Rumpf, Wimpern/Rouge vor Brillen, Bärten und Hüten
-  const femAll = worn.some((w) => w.item.fem) ? femLayers(a, t, `${uid}-fem`, count("top") > 0) : null;
+  const femAll = worn.some((w) => w.item.fem) ? femLayers(a, t, `${uid}-fem`, count("top") > 0, count("eyes") > 0) : null;
   const fem = femAll?.[layer];
   const femAt = SLOT_ORDER.indexOf(layer === "body" ? "color" : "beard");
   const out: ReactNode[] = [];
