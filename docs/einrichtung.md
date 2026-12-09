@@ -156,6 +156,7 @@ Testeintrag danach löschen: `delete from public.time_logs where note = 'Test';`
 67. `supabase/migrations/20261207090000_herold_auto.sql` (Studioleitung bekommt die festen Herold-Termine automatisch; wer keine Studioleitung mehr ist, verliert die künftigen)
 68. `supabase/migrations/20261208090000_report_trials_merge.sql` (Doppeltes Feld entfernt; eingetragene Probetrainings zählen zu Ausgemachte PTs)
 69. `supabase/migrations/20261209100000_blitzi_138_items.sql` (Blitzi: 138 Items – 20 Frisuren, „Keine Kappe“, 17 Blitzi-Farben, Haustiere unbegrenzt)
+70. `supabase/migrations/20261210090000_blitzi_first_prestige_3_items.sql` (Blitzi-Prestige: beim ersten Mal 3 Items wählen, danach 1)
 
 Danach `select jobname, schedule from cron.job;` → Zeilen `clockin-hourly` (Auto-Checkout, 18-Uhr-Abfrage,
 Wochenbericht) und `clockin-staffing` (Studio besetzt?). Fehlen sie: **Integrations → Cron** aktivieren und

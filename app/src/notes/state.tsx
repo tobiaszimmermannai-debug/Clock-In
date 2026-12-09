@@ -149,7 +149,7 @@ type Ctx = {
   /** Blitzi einer Person (Stufe seit dem letzten Prestige, Items, Spitzname) */
   blitzi: (memberId: string) => BlitziInfo;
   /** Stufe 30: Item wählen (beim ersten Mal mit Spitzname) */
-  prestige: (memberId: string, item: string, nickname?: string) => Promise<void>;
+  prestige: (memberId: string, items: string[], nickname?: string) => Promise<void>;
   /** Arbeitstage je Person (für die Serie) */
   workDays: Record<string, string[]> | null;
   celebration: Celebration | null;
@@ -1117,9 +1117,9 @@ export function NotesProvider(props: {
     [completions, workDays, profiles],
   );
   const prestige = useCallback(
-    async (memberId: string, item: string, nickname?: string) => {
+    async (memberId: string, items: string[], nickname?: string) => {
       if (!store.prestige) throw new Error("Prestige gibt es nur mit der Clock-In-Datenbank.");
-      const profile = await store.prestige(memberId, item, nickname);
+      const profile = await store.prestige(memberId, items, nickname);
       setProfiles((m) => new Map(m).set(memberId, profile));
     },
     [store],

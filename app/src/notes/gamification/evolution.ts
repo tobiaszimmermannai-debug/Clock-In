@@ -7,8 +7,10 @@ export const MAX_STAGE = 30;
 /** Stufe zur Serie: 0 Tage = Stufe 1, 1 Tag = Stufe 2 … ab 29 Tagen Stufe 30 */
 export const stageOf = (streak: number) => Math.min(MAX_STAGE, Math.max(0, Math.floor(streak)) + 1);
 
-/** Höchstens so viele Prestige-Stufen (= Items im Katalog) */
+/** Items im Katalog = so viele kann man höchstens sammeln */
 export const MAX_PRESTIGE = 138;
+/** Beim ersten Prestige darf man so viele Items wählen, danach 1 */
+export const FIRST_PICKS = 3;
 
 const clampStage = (stage: number) => Math.min(MAX_STAGE, Math.max(1, stage));
 

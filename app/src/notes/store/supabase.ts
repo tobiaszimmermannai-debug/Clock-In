@@ -128,8 +128,8 @@ export class SupabaseStore implements NotesStore {
     return ((data ?? []) as { user_id: string; nickname: string | null; prestige: number; items: string[] | null; reset_day: string | null }[]).map(toProfile);
   }
 
-  async prestige(userId: string, item: string, nickname?: string): Promise<BlitziProfile> {
-    const { data, error } = await this.db.rpc("blitzi_prestige", { p_user: userId, p_item: item, p_nickname: nickname ?? null });
+  async prestige(userId: string, items: string[], nickname?: string): Promise<BlitziProfile> {
+    const { data, error } = await this.db.rpc("blitzi_prestige", { p_user: userId, p_items: items, p_nickname: nickname ?? null });
     if (error) throw new Error(error.message);
     return toProfile(data as { user_id: string; nickname: string | null; prestige: number; items: string[] | null; reset_day: string | null });
   }

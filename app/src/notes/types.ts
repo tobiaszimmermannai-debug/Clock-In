@@ -281,7 +281,8 @@ export interface NotesStore {
   /** Blitzi-Profile aller (Prestige, Items, Spitzname) */
   blitziProfiles?(): Promise<BlitziProfile[]>;
   /** Stufe 30: Item wählen (beim ersten Mal mit Spitzname) */
-  prestige?(userId: string, item: string, nickname?: string): Promise<BlitziProfile>;
+  /** Prestige: beim ersten Mal 3 Items, danach 1 */
+  prestige?(userId: string, items: string[], nickname?: string): Promise<BlitziProfile>;
   /** Wer ist heute wo eingecheckt (Person → Studio) */
   hereToday?(): Promise<Record<string, string>>;
   /** Ausstempel-Statistik (RLS: eigene; Studioleitung ihr Studio; Admin alle) */
