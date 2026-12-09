@@ -1653,14 +1653,33 @@ export const ITEMS: Item[] = [
 
   // ------------------------------------------------------------- Frisuren (23)
   H("short", "Kurzhaarschnitt", "#5b3a1e", "#c98b4a", (c) => ({ front: P(skullD(-0.42, 1.05, zig(8, -0.42, 0.13)), c) })),
-  H("short-blond", "Blonder Kurzhaarschnitt", "#f0cf6a", "#fff4c2", (c) => ({
-    front: (
-      <>
-        {P(skullD(-0.42, 1.06, zig(8, -0.42, 0.13)), c)}
-        {P("M-0.5 -0.78 Q-0.2 -0.98 0.15 -0.96 M0.25 -0.9 Q0.55 -0.82 0.7 -0.6", "none", shade("#f0cf6a", -0.3), 1.4)}
-      </>
-    ),
-  })),
+  H("short-blond", "Blonde Igelfrisur", "#f2d36a", "#fff6cf", (c) => {
+    // wenige, kräftige Gel-Spitzen, lässig nach oben rechts geschwungen, unterschiedlich hoch
+    const sp: [number, number, number, number][] = [
+      // Basis links, Basis rechts, Spitze x, Spitze y
+      [-0.98, -0.5, -0.52, -1.34],
+      [-0.62, -0.12, 0.02, -1.74],
+      [-0.2, 0.32, 0.52, -1.6],
+      [0.18, 0.7, 0.96, -1.28],
+      [0.5, 0.98, 1.14, -0.86],
+    ];
+    const by = (x: number) => -Math.sqrt(Math.max(0, 1 - (x / 1.06) ** 2)) * 1.0 + 0.12;
+    const dark = shade("#f2d36a", -0.35);
+    return {
+      front: (
+        <>
+          {sp.map(([l, r, tx, ty], i) =>
+            P(`M${l} ${by(l).toFixed(3)} Q${((l + tx) / 2 - 0.06).toFixed(3)} ${((by(l) + ty) / 2).toFixed(3)} ${tx} ${ty} Q${((r + tx) / 2 + 0.04).toFixed(3)} ${((by(r) + ty) / 2 + 0.08).toFixed(3)} ${r} ${by(r).toFixed(3)}Z`, c, O, 2.4, { key: `s${i}` }),
+          )}
+          {P(skullD(-0.6, 1.06, (x) => ` Q0 -0.5 ${-x} -0.6Z`), c)}
+          {sp.slice(0, 4).map(([l, r, tx, ty], i) =>
+            P(`M${((l + r) / 2).toFixed(3)} ${(by((l + r) / 2) - 0.05).toFixed(3)} Q${((l + r) / 2 + (tx - (l + r) / 2) * 0.35).toFixed(3)} ${((by((l + r) / 2) + ty) / 2).toFixed(3)} ${(tx - 0.06).toFixed(3)} ${(ty + 0.22).toFixed(3)}`, "none", dark, 1.3, { key: `d${i}` }),
+          )}
+          {P("M-0.56 -0.8 Q-0.48 -1.0 -0.34 -1.2 M-0.2 -0.9 Q-0.12 -1.2 -0.02 -1.42", "none", "#fffbe8", 2, { opacity: 0.9 })}
+        </>
+      ),
+    };
+  }, { shine: false }),
   H("undercut", "Undercut", "#2b1d14", "#8a6a4a", (c) => ({
     front: (
       <>
