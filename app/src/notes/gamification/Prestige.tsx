@@ -7,7 +7,7 @@ import type { Member } from "../types";
 import { Modal } from "../ui/Popover";
 import { Blitzi } from "./Blitzi";
 import { FIRST_PICKS, MAX_PRESTIGE } from "./evolution";
-import { ITEM_CATS, ITEMS, type ItemCat } from "./items";
+import { ITEM_CATS, ITEMS, type ItemCat, playPet } from "./items";
 
 export const NICK_RE = /^[\p{L}\p{N} .\-_]{2,20}$/u;
 export const nicknameProblem = (nick: string) =>
@@ -92,6 +92,30 @@ export function PrestigeModal(props: { member: Member; onClose: () => void }) {
                 title={owned.has(i.id) ? `${i.name} – schon vorhanden` : i.name} onClick={() => toggle(i.id)}>
                 {i.icon ?? <Blitzi mood="happy" stage={14} items={[i.id]} size={56} still noShadow />}
                 <span>{i.name}</span>
+                {i.act && (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    className="nk-prestige-play"
+                    title="Animation abspielen"
+                    aria-label={`Animation von ${i.name} abspielen`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      playPet(e.currentTarget.parentElement);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter" && e.key !== " ") return;
+                      e.stopPropagation();
+                      e.preventDefault();
+                      playPet(e.currentTarget.parentElement);
+                    }}
+                  >
+                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                      <path d="M4 2.6 L9.4 6 L4 9.4Z" fill="currentColor" />
+                    </svg>
+                  </span>
+                )}
               </button>
             ))}
           </div>

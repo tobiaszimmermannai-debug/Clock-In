@@ -95,6 +95,8 @@ export type Item = {
   skin?: Skin;
   /** Frauenfrisur: Blitzi wird zur Blitzi-Frau (Wimpern, Rouge, Sport-BH) */
   fem?: boolean;
+  /** Tier mit Antipp-Animation */
+  act?: boolean;
   render: (c: Ctx) => Layers;
 };
 
@@ -486,32 +488,101 @@ function armTattoo(c: Ctx, art: (s: number, t: Ctx["t"]) => ReactNode): Layers {
 // ---------------------------------------------------------------------------------------------
 // Haustiere (neben Blitzi am Boden, wachsen mit)
 // ---------------------------------------------------------------------------------------------
-/** Platz für ein Haustier: die ersten zwei sitzen links/rechts neben Blitzi, alle weiteren in einer Reihe davor
- *  (je mehr Tiere, desto kleiner). Größe wächst mit der Stufe. */
+type PetSpot = { x: number; y: number; size: number; flip: 1 | -1; air: boolean };
+/** Liegt der Punkt auf Blitzis Körper (Kopf, Ohren, Rumpf, Arme, Beine)? – grobe Umrisse mit etwas Luft */
+const onBody = (a: Anchors, px: number, py: number) => {
+  const inE = (cx: number, cy: number, rx: number, ry: number) => ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2 <= 1;
+  const { head: h } = a;
+  if (inE(0, h.cy, h.rx + 5, h.ry + 5)) return true;
+  // Ohren
+  if (py < h.cy - h.ry * 0.4 && py > h.cy - h.ry - 62 && Math.abs(px) < h.rx * 1.25 + 8) return true;
+  // Rumpf
+  const top = Math.min(a.shoulder.y, h.cy + h.ry * 0.6);
+  const wide = Math.max(a.shoulder.x + a.shoulder.r, a.bellyRx, a.chest.rx) + 4;
+  if (inE(0, (top + 0) / 2, wide, (0 - top) / 2 + 8)) return true;
+  // Arme (Kapsel) und Fäuste
+  for (const p of a.armPts) {
+    const dx = p.ex - p.sx, dy = p.ey - p.sy;
+    const u = Math.max(0, Math.min(1, ((px - p.sx) * dx + (py - p.sy) * dy) / (dx * dx + dy * dy || 1)));
+    if (Math.hypot(px - (p.sx + u * dx), py - (p.sy + u * dy)) < a.armW * 0.6 + 6) return true;
+    if (Math.hypot(px - p.hx, py - p.hy) < a.armW * 1.1 + 6) return true;
+  }
+  for (const s of [-1, 1]) {
+    if (inE(s * a.thigh.x, a.thigh.y, a.thigh.rx + 4, a.thigh.ry + 4)) return true;
+    const f = a.feet[s < 0 ? 0 : 1] ?? a.feet[0];
+    if (inE(s * Math.abs(f.x), f.y, f.rx + 4, f.ry + 4)) return true;
+  }
+  return false;
+};
+
+const spotCache = new WeakMap<Anchors, Map<string, PetSpot[]>>();
+/** Plätze für alle Haustiere: die ersten zwei direkt neben Blitzi, weitere mit Abstand am Boden –
+ *  ist dort kein Platz mehr, schweben sie höher rund um Blitzi (ohne sich oder Blitzi zu überdecken). */
+const petSpots = (a: Anchors, t: Ctx["t"], m: number): PetSpot[] => {
+  const key = `${t}/${m}`;
+  let byKey = spotCache.get(a);
+  if (!byKey) spotCache.set(a, (byKey = new Map()));
+  const hit = byKey.get(key);
+  if (hit) return hit;
+  const base = 34 + t * 5;
+  const ext = Math.max(a.bellyRx, a.thigh.x + a.thigh.rx, Math.abs(a.feet[0].x) + a.feet[0].rx);
+  const first: PetSpot[] = [];
+  for (let n = 0; n < Math.min(2, m); n++) {
+    const half = 18 * (base / 34);
+    const x = Math.min(ext + half + 2, 142 - half) * (n === 0 ? -1 : 1);
+    first.push({ x, y: 0, size: base, flip: x < 0 ? 1 : -1, air: false });
+  }
+  let out = first;
+  // Größe der weiteren Tiere: so groß wie möglich, bis alle passen
+  for (let size = base * (m <= 4 ? 0.8 : m <= 8 ? 0.68 : 0.58); size >= 12; size *= 0.9) {
+    const W = size * 0.95, H = size * 0.95, gap = 3;
+    const boxes = first.map((p) => ({ x: p.x, y: p.y, w: base * 1.05, h: base }));
+    const free = (x: number, y: number) => {
+      if (Math.abs(x) + W / 2 > 139 || y - H < -254) return false;
+      for (const b of boxes) if (Math.abs(b.x - x) < (b.w + W) / 2 + gap && Math.abs(b.y - b.h / 2 - (y - H / 2)) < (b.h + H) / 2 + gap) return false;
+      for (const fx of [-0.45, 0, 0.45]) for (const fy of [0.05, 0.5, 0.95]) if (onBody(a, x + fx * W, y - fy * H)) return false;
+      return true;
+    };
+    const spots: PetSpot[] = [];
+    for (let k = 2; k < m; k++) {
+      const side = k % 2 === 0 ? -1 : 1;
+      let best: PetSpot | null = null;
+      // zuerst am Boden, dann immer höher; je Höhe möglichst nah an Blitzi
+      for (let y = 2; y - H >= -254 && !best; y -= 4) {
+        for (let d = 0; d <= 140 && !best; d += 3) {
+          for (const s of [side, -side]) {
+            const x = s * (140 - W / 2 - d);
+            if (free(x, y)) {
+              best = { x, y, size, flip: x < 0 ? 1 : -1, air: y < -6 };
+              break;
+            }
+          }
+        }
+      }
+      if (!best) break;
+      spots.push(best);
+      boxes.push({ x: best.x, y: best.y, w: W, h: H });
+    }
+    if (spots.length === m - 2 || size * 0.9 < 12) {
+      out = [...first, ...spots];
+      break;
+    }
+  }
+  byKey.set(key, out);
+  return out;
+};
+
 const petPos = (c: Ctx, scale = 1, w = 14) => {
-  const a = c.a;
-  const base = 34 + c.t * 5;
   if (c.n < 2) {
-    // neben Körper, Oberschenkeln und Füßen – mit Abstand je nach Breite des Tiers
+    const a = c.a;
+    const base = 34 + c.t * 5;
     const half = (w + 4) * (base / 34) * scale;
     const ext = Math.max(a.bellyRx, a.thigh.x + a.thigh.rx, Math.abs(a.feet[0].x) + a.feet[0].rx);
     const x = Math.min(ext + half + 2, 142 - half) * (c.n === 0 ? -1 : 1);
-    return { x, y: 0, size: base, flip: x < 0 ? 1 : -1 };
+    return { x, y: 0, size: base, flip: x < 0 ? 1 : -1, air: false };
   }
-  // weitere Tiere: links und rechts neben den Füßen, je Seite zwei versetzte Reihen – die Füße bleiben frei
-  const i = c.n - 2;
-  const side = i % 2 === 0 ? -1 : 1;
-  const j = Math.floor(i / 2);
-  const perSide = Math.ceil((c.m - 2 - (side === 1 ? 1 : 0)) / 2) || 1;
-  const cols = Math.max(1, Math.ceil(perSide / 2));
-  const foot = Math.abs(a.feet[0].x) + a.feet[0].rx + 2;
-  const room = 140 - foot;
-  const size = Math.max(14, Math.min(base * 0.62, (room / cols) * 1.35));
-  const col = Math.floor(j / 2);
-  const row = j % 2;
-  const step = room / cols;
-  const x = side * (foot + step * (col + 0.5) + (row ? step * 0.25 : -step * 0.1));
-  return { x, y: row ? 10 : 2, size, flip: x <= 0 ? 1 : -1 };
+  const p = petSpots(c.a, c.t, c.m)[c.n];
+  return p ?? { x: 0, y: 0, size: 14, flip: 1 as const, air: false };
 };
 
 /** Halsband: ab Stufe 8 rot, ab 20 mit Marke, Stufe 30 in Gold */
@@ -523,23 +594,292 @@ const collar = (t: Ctx["t"], x: number, y: number, h: number, rot = 0): ReactNod
     </g>
   );
 
+/** Rauchschwaden (steigen auf und verblassen) */
+const smoke = (x: number, y: number, big = false): ReactNode => (
+  <g stroke="none">
+    {[0, 1, 2].map((i) => (
+      <g key={i} className="bp-smoke" style={{ ["--bps" as string]: `${i * -0.8}s` }}>
+        <circle cx={x + i * 1.2} cy={y - i * 0.5} r={(big ? 2.6 : 1.5) + i * (big ? 0.9 : 0.4)} fill={big ? "#eef3ff" : "#d9d9de"} opacity="0.85" stroke={big ? "#b9c3dd" : "none"} strokeWidth="0.6" />
+      </g>
+    ))}
+  </g>
+);
+
+const drawParrot = (t: Ctx["t"], vape = false): ReactNode => (
+    <>
+      <path d="M-3 -12 L-16 -1 L-12 0 L-1 -9Z" fill="#2b6cb0" />
+      <path d="M-4 -11 L-12 -3 L-10 -2.5 L-2 -9Z" fill="#e63b2e" stroke="none" />
+      <path d="M-1 -6 v6 M-1 0 l-2 0.5 M-1 0 l2 0.5 M3 -6 v6 M3 0 l-2 0.5 M3 0 l2 0.5" stroke="#6b6b6b" strokeWidth="1.4" />
+      <ellipse cx="1" cy="-15" rx="7" ry="10" fill="#e63b2e" transform="rotate(18 1 -15)" />
+      <g className="bp-flap"><path d="M-5 -20 q-4 9 1 15 q6 -6 4 -15z" fill="#f2c12e" /><path d="M-6 -12 q-1 4 2 7 q2 -3 1 -6z" fill="#2b6cb0" stroke="none" /></g>
+      <g className="bp-head">
+        <circle cx="4" cy="-27" r="5.8" fill="#e63b2e" />
+        <ellipse cx="6" cy="-27" rx="2.8" ry="2.4" fill="#fff" />
+        <g className="bp-blink"><circle cx="6.3" cy="-27.4" r="1" fill={O} stroke="none" /></g>
+        <path d="M8.5 -29.5 q5.5 0 5 5.5 q-1.2 -2 -4.5 -1.6z" fill="#efe9dc" />
+        <path d="M9 -25.4 q2 0.4 3 1.6" fill="none" strokeWidth="1" />
+          {vape && (
+            <>
+          {/* Vape steckt im Schnabel; gedampft wird erst beim Antippen */}
+          <rect x="10.2" y="-26.4" width="8.4" height="2.4" rx="1.1" fill="#6c5ce7" strokeWidth="0.8" />
+          <rect x="10.2" y="-26.4" width="2" height="2.4" rx="0.7" fill="#2d2d36" strokeWidth="0.8" />
+          {ember("M16.4 -25.8 a0.6 0.6 0 1 0 0.01 0z")}
+          {exhale(12, -31, false, true)}
+            </>
+          )}
+      </g>
+      {collar(t, 4.5, -21, 6, 80)}
+    </>
+);
+const drawTurtle = (t: Ctx["t"], joint = false): ReactNode => (
+    <>
+      <ellipse cx="-8" cy="-2.5" rx="3.6" ry="2.6" fill="#7cb342" />
+      <ellipse cx="8" cy="-2.5" rx="3.6" ry="2.6" fill="#7cb342" />
+      <path d="M-13 -5 l-4 1.5 l4 1z" fill="#7cb342" />
+      <g className={joint ? undefined : "bp-peek"} transform={joint ? "translate(4 0)" : undefined}>
+        <ellipse cx="13" cy="-8" rx="5" ry="4" fill="#8bc34a" />
+        <circle cx="14.8" cy="-9.2" r="1.1" fill={O} stroke="none" />
+        <path d="M15.5 -6.8 q1.5 1 2.6 -0.2" fill="none" strokeWidth="0.9" />
+      </g>
+      <path d="M-14 -4 Q-14 -21 0 -21 Q14 -21 14 -4Z" fill={t === 3 ? GOLD : "#8d6e3f"} />
+      <path d="M-6 -4.5 v-6 l6 -4 l6 4 v6 M-6 -10.5 l-6 -2 M6 -10.5 l6 -2 M0 -14.5 v-6" fill="none" stroke={t === 3 ? GOLD_D : "#5d4524"} strokeWidth="1.3" />
+      <rect x="-15" y="-5.5" width="30" height="3.4" rx="1.7" fill="#c5e1a5" />
+      {t >= 1 && <circle cx="-3" cy="-16" r="1.4" fill="#fff" opacity="0.5" stroke="none" />}
+      {t >= 2 && <path d="M8 -15 l1 -2 l1 2 l2 0.4 l-1.6 1.2 l0.6 2 l-2 -1.2 l-2 1.2 l0.6 -2 l-1.6 -1.2z" fill={GOLD} strokeWidth="0.6" />}
+    {joint && (
+        <>
+      {/* Joint + entspannte Augen */}
+      <g transform="translate(4 0)">
+        <path d="M13.6 -10 q1.2 -0.9 2.3 0" fill="#8bc34a" strokeWidth="0.9" />
+        <path d="M16.6 -7.2 L23.5 -8.6 L23.8 -6.6 L16.8 -6.2Z" fill="#fbf7ee" strokeWidth="0.7" />
+        {ember("M23.5 -8.6 L24.6 -8.9 L24.9 -6.4 L23.8 -6.6Z", true)}
+        {smoke(25.5, -10)}
+        {exhale(19, -11, true)}
+      </g>
+        </>
+      )}
+    </>
+);
+
+const drawBeagle = (t: Ctx["t"]): ReactNode => (
+  <>
+    <g className="bp-wag"><path d="M-10 -12 Q-16 -16 -15 -23 Q-12 -17 -8.6 -15Z" fill="#fff" /><path d="M-10 -12 Q-14 -14.5 -14.6 -18" fill="none" stroke="#7a4a1e" strokeWidth="2.2" /></g>
+    <rect x="-9" y="-8" width="3.6" height="8" rx="1.8" fill="#fff" />
+    <rect x="2.4" y="-8" width="3.6" height="8" rx="1.8" fill="#fff" />
+    <ellipse cx="-1.5" cy="-11" rx="9.5" ry="6.6" fill="#c98b4a" />
+    <path d="M-8.6 -13 Q-3 -19 3 -15.4 Q-1 -12 -8 -10.4Z" fill="#2b2118" stroke="none" />
+    <ellipse cx="1" cy="-8.4" rx="6" ry="3.4" fill="#fff" stroke="none" />
+    <rect x="-5.6" y="-7.4" width="3.6" height="7.4" rx="1.8" fill="#fff" />
+    <rect x="5" y="-7.4" width="3.6" height="7.4" rx="1.8" fill="#fff" />
+    <g className="bp-head">
+      <circle cx="8" cy="-20" r="6.4" fill="#c98b4a" />
+      <path d="M7.6 -26.2 q1 3 0.4 9" fill="none" stroke="#fff" strokeWidth="2.4" />
+      <ellipse cx="12.4" cy="-17" rx="3.6" ry="2.8" fill="#fff" />
+      <ellipse cx="15.2" cy="-17.8" rx="1.3" ry="1" fill={O} stroke="none" />
+      <g className="bp-blink"><circle cx="10.4" cy="-21" r="1.25" fill={O} stroke="none" /></g>
+      <path d="M12.6 -15 q1.2 1.2 2.4 0" fill="none" strokeWidth="0.9" />
+      <g className="bp-ear"><path d="M4.4 -24 q-5 1 -4 9 q3 2.6 5 -2z" fill="#7a4a1e" /></g>
+      {t >= 1 && <path d="M2.6 -14.6 q5 2.6 9.6 0" fill="none" stroke={t === 3 ? GOLD : "#3a6ee8"} strokeWidth="1.8" />}
+    </g>
+    {/* jedes zweite Antippen: grün kotzen, Fliegen schwirren um die Pfütze */}
+    <g className="bp-alt-has">
+      <path className="bp-puddle" d="M13 -0.4 q2 -3.2 6 -2.4 q3 -2.6 6.4 -0.4 q3.6 0.2 3 2.4 q-6 1.6 -15.4 0.4z" fill="#7cc219" stroke="#4d7a0c" strokeWidth="0.9" />
+      <g className="bp-puddle" stroke="none">
+        <circle cx="17" cy="-1.6" r="0.9" fill="#b6e34f" />
+        <circle cx="22.4" cy="-2.2" r="1.1" fill="#5c8f0e" />
+        <circle cx="25.6" cy="-1" r="0.7" fill="#b6e34f" />
+      </g>
+      <path className="bp-puke" d="M14.6 -15.4 q4 1 4.6 6 q0.6 4 1.6 8.4 l-3 0 q-0.4 -4 -2 -7.4 q-1.6 -3 -2.6 -4.6z" fill="#8fd41e" stroke="#4d7a0c" strokeWidth="0.9" />
+      {[[17, -8], [24, -7], [21, -11]].map(([x, y], i) => (
+        <g key={i} className="bp-fly" style={{ animationDelay: `${i * -0.37}s, 0s` }}>
+          <ellipse cx={x - 0.9} cy={y - 1} rx="1" ry="0.6" fill="#dff3ff" stroke="#8aa" strokeWidth="0.3" />
+          <ellipse cx={x + 0.9} cy={y - 1} rx="1" ry="0.6" fill="#dff3ff" stroke="#8aa" strokeWidth="0.3" />
+          <circle cx={x} cy={y} r="0.8" fill="#1d1d22" stroke="none" />
+        </g>
+      ))}
+    </g>
+    {/* Antippen: kleiner Freudensprung mit Herz, Schwanz wedelt wild */}
+    <path className="bp-heart" d="M10 -31 c-2.4 -2.6 -5 0 -2.6 2.4 l2.6 2.4 l2.6 -2.4 c2.4 -2.4 -0.2 -5 -2.6 -2.4z" fill="#ff5c8a" strokeWidth="0.8" />
+  </>
+);
+
+const drawPig = (t: Ctx["t"]): ReactNode => (
+  <>
+    <g className="bp-sway"><path d="M-14.5 -15 q-5 -1 -3.4 -4.4 q2 -2.4 3 0.6 q0.6 2.4 -2.4 2.2" fill="none" stroke="#e07aa0" strokeWidth="1.4" /></g>
+    <rect x="-11" y="-6" width="4.6" height="6" rx="2" fill="#f39ab9" />
+    <rect x="2" y="-6" width="4.6" height="6" rx="2" fill="#f39ab9" />
+    <ellipse cx="-2" cy="-12.5" rx="13.5" ry="11.5" fill="#f7a8c4" />
+    <ellipse cx="0" cy="-9" rx="8" ry="6.5" fill="#fcd0df" stroke="none" />
+    <rect x="-6" y="-5" width="4.6" height="5" rx="2" fill="#f7a8c4" />
+    <rect x="6" y="-5" width="4.6" height="5" rx="2" fill="#f7a8c4" />
+    <g className="bp-head">
+      <path d="M3 -30 l-1.5 -6 l5 3.4z M11 -31.5 l2.5 -5.6 l1.4 6z" fill="#f39ab9" />
+      <circle cx="9" cy="-23" r="8.4" fill="#f7a8c4" />
+      <ellipse cx="16" cy="-21.5" rx="3.4" ry="2.8" fill="#f39ab9" />
+      <circle cx="15.2" cy="-21.6" r="0.7" fill={O} stroke="none" />
+      <circle cx="17" cy="-21.4" r="0.7" fill={O} stroke="none" />
+      <g className="bp-blink"><path d="M9.6 -26.4 q1.4 -1.4 2.8 0" fill="none" strokeWidth="1.2" /></g>
+      <ellipse cx="6.5" cy="-20" rx="2.3" ry="1.3" fill="#ff6f9a" opacity="0.5" stroke="none" />
+      <path d="M12.6 -17.6 q1.6 1 3 -0.2" fill="none" strokeWidth="1" />
+    </g>
+    {/* Arm mit Bierkrug – beim Antippen ein Schluck */}
+    <g className="bp-beer">
+      <path d="M6 -15 Q11 -12.5 13 -10.6" fill="none" stroke="#f39ab9" strokeWidth="4.4" />
+      <path d="M6 -15 Q11 -12.5 13 -10.6" fill="none" stroke="#f7a8c4" strokeWidth="2.6" />
+      <path d="M20.2 -14.4 q3.4 0 3.4 3 q0 3 -3.4 3" fill="none" strokeWidth="1.6" stroke={O} />
+      <rect x="13" y="-17" width="7.6" height="10.6" rx="1.2" fill={t === 3 ? GOLD : "#f5b324"} fillOpacity="0.92" />
+      <path d="M14.6 -14 v6 M16.8 -14 v6 M19 -14 v6" stroke="#fff" strokeWidth="0.8" opacity="0.55" />
+      <path d="M12.6 -16.4 q0.6 -2.6 2.8 -1.8 q1.4 -2 3.4 -0.6 q2 -1 2.4 1.4 q0.4 1.6 -1.4 1.6 h-5.6 q-1.8 0 -1.6 -0.6z" fill="#fffaf0" strokeWidth="1" />
+      <circle cx="12.4" cy="-10.6" r="2" fill="#f39ab9" />
+    </g>
+  </>
+);
+const drawMouse = (t: Ctx["t"]): ReactNode => (
+  <>
+    {/* weiße Energy-Dose (generisch, ohne Marke) */}
+    <g className="bp-can">
+      <rect x="-6" y="-22" width="12" height="21.4" rx="1.6" fill="#fbfbfd" />
+      <ellipse cx="0" cy="-22" rx="6" ry="1.4" fill="#d9dbe2" />
+      <path d="M-6 -3 h12" stroke="#c9ccd6" strokeWidth="1" />
+      <path d="M0.8 -17.4 l-3 5.4 h2.6 l-1.4 5 l4.4 -6.6 h-2.8 l1.8 -3.8z" fill={t === 3 ? GOLD : "#9fd8ff"} strokeWidth="0.8" />
+      <path d="M-3.6 -19.6 v15" stroke="#fff" strokeWidth="1.2" opacity="0.9" />
+      <g className="bp-drip"><path d="M-2 -24 q0 4 1 6 M1.4 -24 q0 3.4 -0.6 5.4" fill="none" stroke="#c8ecff" strokeWidth="1.4" /></g>
+    </g>
+    <g className="bp-mouse">
+      <g>
+        <path d="M-6 -27 q-6 2 -5 10 q1 6 -3 9" fill="none" stroke="#f3a6b8" strokeWidth="1.3" />
+        <ellipse cx="0" cy="-28.5" rx="7" ry="5.8" fill="#ffffff" />
+        <path className="bp-flex" d="M4 -28 l4 -2.6 M-2 -27 l-3.6 -3" fill="none" stroke="#f3a6b8" strokeWidth="1.6" />
+        <circle cx="2" cy="-40" r="3.4" fill="#fff" />
+        <circle cx="2" cy="-40" r="1.8" fill="#ffc2d0" stroke="none" />
+        <circle cx="8.4" cy="-40.6" r="3.4" fill="#fff" />
+        <circle cx="8.4" cy="-40.6" r="1.8" fill="#ffc2d0" stroke="none" />
+        <circle cx="5.6" cy="-35" r="5.2" fill="#fff" />
+        <path d="M10.4 -34.4 l2.6 1 l-2.6 0.8" fill="#fff" />
+        <circle cx="13.2" cy="-33.6" r="0.9" fill="#ff7b8a" strokeWidth="0.6" />
+        {/* überdrehte Augen */}
+        <circle cx="5" cy="-36" r="2.1" fill="#fff" strokeWidth="1" />
+        <circle cx="9" cy="-36.3" r="2" fill="#fff" strokeWidth="1" />
+        <g className="bp-jitter">
+          <circle cx="5.4" cy="-36.2" r="0.7" fill={O} stroke="none" />
+          <circle cx="8.6" cy="-36.6" r="0.7" fill={O} stroke="none" />
+        </g>
+        <path d="M6.6 -32.2 q2.2 1.8 4.4 0" fill="#fff" strokeWidth="0.9" />
+        <path d="M11 -35 l3.4 -1 M11 -34.2 l3.6 0.4" stroke="#bbb" strokeWidth="0.5" />
+      </g>
+    </g>
+  </>
+);
+
+/** Glut: glüht beim Antippen auf (long = langer Zug) */
+const ember = (d: string, long = false): ReactNode => <path className={long ? "bp-ember bp-ember-long" : "bp-ember"} d={d} fill="#ff5a1f" stroke="none" />;
+/** Ausatmen: Rauchwolken aus dem Mund, nur nach dem Antippen (late = verzögert nach langem Zug) */
+const exhale = (x: number, y: number, late = false, vapor = false): ReactNode => (
+  <g stroke="none" pointerEvents="none">
+    {[0, 1, 2, 3].map((i) => (
+      <circle
+        key={i}
+        className={late ? "bp-exhale bp-exhale-late" : "bp-exhale"}
+        style={{ animationDelay: `${i * 0.18}s` }}
+        cx={x + i * 1.6}
+        cy={y - i * 1.2}
+        r={(vapor ? 3.2 : 2.4) + i * (vapor ? 1.1 : 0.7)}
+        fill={vapor ? "#eef3ff" : "#dcdce2"}
+        stroke={vapor ? "#b9c3dd" : "none"}
+        strokeWidth="0.6"
+      />
+    ))}
+  </g>
+);
+/** Namensschild über einem Tier (nicht gespiegelt) */
+const petLabel = (name: string, x: number, y: number, s: number): ReactNode => (
+  <text x={x} y={y} textAnchor="middle" fontSize={Math.max(6, 7 * s)} fontWeight="800" fill={O} stroke="#fff" strokeWidth={2.4} paintOrder="stroke" style={{ fontFamily: "inherit" }}>
+    {name}
+  </text>
+);
+/** Tier-Animation von außen starten (z. B. Abspiel-Knopf in der Prestige-Auswahl) */
+export const playPet = (root: Element | null) => {
+  const g = root?.querySelector(".bp-tap");
+  if (g) g.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+};
+/** Antippen: Tier wird groß (um seinen Fußpunkt) und spielt seine Aktion ab (CSS-Klasse bp-act) */
+const zoomPet = (z: SVGGElement | null, to: number) => {
+  if (!z) return;
+  const x = Number(z.dataset.x), y = Number(z.dataset.y);
+  const from = Number(z.dataset.k ?? 1);
+  const t0 = performance.now();
+  const step = (now: number) => {
+    const f = Math.min(1, (now - t0) / 280);
+    const k = from + (to - from) * (1 - (1 - f) * (1 - f));
+    z.dataset.k = String(k);
+    z.setAttribute("transform", k === 1 ? "" : `translate(${x} ${y}) scale(${k}) translate(${-x} ${-y})`);
+    if (f < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+const actTap = (e: React.MouseEvent<SVGGElement>) => {
+  e.stopPropagation();
+  e.preventDefault();
+  const g = e.currentTarget;
+  // nach vorne holen, damit das große Tier über den anderen liegt (gleiches Elternelement → React bleibt stabil)
+  const host = g.parentNode as SVGGElement | null;
+  const parent = host?.parentNode;
+  if (host && parent && parent.lastChild !== host) parent.appendChild(host);
+  g.classList.remove("bp-act", "bp-alt");
+  void g.getBoundingClientRect();
+  g.classList.add("bp-act");
+  // jedes zweite Antippen: Zweit-Animation (falls das Tier eine hat)
+  const n = Number(g.dataset.n ?? 0) + 1;
+  g.dataset.n = String(n);
+  if (n % 2 === 0 && g.querySelector(".bp-alt-has")) g.classList.add("bp-alt");
+  const z = g.querySelector<SVGGElement>(".bp-zoom");
+  zoomPet(z, 1.8);
+  const old = Number(g.dataset.t);
+  if (old) window.clearTimeout(old);
+  g.dataset.t = String(
+    window.setTimeout(() => {
+      g.classList.remove("bp-act", "bp-alt");
+      zoomPet(z, 1);
+    }, 5200),
+  );
+};
+
 /** Haustier zeichnen: Grafik in eigenen Koordinaten (schaut nach rechts, Boden bei y = 0, ca. 34 hoch) */
 const petItem =
-  (draw: (t: Ctx["t"]) => ReactNode, anim: string, scale = 1, w = 14): Item["render"] =>
+  (draw: (t: Ctx["t"]) => ReactNode, anim: string, scale = 1, w = 14, act = false, label?: string): Item["render"] =>
   (c) => {
     const p = petPos(c, scale, w);
     const s = (p.size / 34) * scale;
+    const body = (
+      <g transform={`translate(${p.x} ${p.y}) scale(${s * p.flip} ${s})`}>
+        <g className={`bp ${anim}`} style={{ ["--bpd" as string]: `${-c.n * 0.37}s` }}>
+          <g stroke={O} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
+            {draw(c.t)}
+          </g>
+        </g>
+      </g>
+    );
     return {
       front: (
-        <g>
-          <ellipse cx={p.x} cy={p.y + 1} rx={w * s} ry={2.5 + s} fill="#000" opacity="0.1" />
-          <g transform={`translate(${p.x} ${p.y}) scale(${s * p.flip} ${s})`}>
-            <g className={`bp ${anim}`} style={{ ["--bpd" as string]: `${-c.n * 0.37}s` }}>
-              <g stroke={O} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
-                {draw(c.t)}
+        <g className={p.air ? "bp-float" : undefined} style={p.air ? { ["--bpf" as string]: `${-c.n * 0.53}s` } : undefined}>
+          {p.air ? (
+            <ellipse cx={p.x} cy={p.y + 2} rx={w * s * 0.8} ry={1.6 + s * 0.6} fill="#9fd3ff" opacity="0.35" />
+          ) : (
+            <ellipse cx={p.x} cy={p.y + 1} rx={w * s} ry={2.5 + s} fill="#000" opacity="0.1" />
+          )}
+          {act ? (
+            <g className="bp-tap" onClick={actTap} style={{ cursor: "pointer" }}>
+              <g className="bp-zoom" data-x={p.x} data-y={p.y}>
+                {body}
+                {label && petLabel(label, p.x, p.y - (c.t === 3 ? 46 : 36) * s, s)}
               </g>
             </g>
-          </g>
+          ) : (
+            <>
+              {body}
+              {label && petLabel(label, p.x, p.y - (c.t === 3 ? 46 : 36) * s, s)}
+            </>
+          )}
           {c.t === 3 && star(p.x, p.y - 38 * s, 3.5 + s, GOLD, GOLD_D, 0.8)}
         </g>
       ),
@@ -907,7 +1247,8 @@ const COLORS: Item[] = [
 // ---------------------------------------------------------------------------------------------
 const I = (id: string, name: string, cat: ItemCat, slot: Slot, render: Item["render"], hat = false): Item => ({ id, name, cat, slot, render, hat });
 
-export const ITEMS: Item[] = [
+const ACT_PETS = new Set(["pet-cat", "pet-parrot-vape", "pet-turtle-joint", "pet-pig-beer", "pet-mouse-energy", "pet-beagle"]);
+const ITEMS_RAW: Item[] = [
   // ------------------------------------------------------------- Haustiere (15) – gezeichnet, mit Animation, beliebig viele
   I("pet-dog", "Hund", "pet", "pet", petItem((t) => (
     <>
@@ -930,7 +1271,7 @@ export const ITEMS: Item[] = [
       {collar(t, 6.5, -18, 8, 25)}
     </>
   ), "", 1.1)),
-  I("pet-cat", "Katze", "pet", "pet", petItem((t) => (
+  I("pet-cat", "Katze", "pet", "pet", petItem(() => (
     <>
       <g className="bp-sway"><path d="M-7 -3 Q-20 -2 -19 -15 Q-18 -23 -13 -23 Q-16 -15 -13 -9 Q-11 -6 -6 -6Z" fill="#f4a259" /></g>
       <ellipse cx="-1" cy="-10" rx="9.5" ry="10" fill="#f4a259" />
@@ -949,10 +1290,17 @@ export const ITEMS: Item[] = [
         <path d="M4.4 -22.6 h1.8 l-0.9 1.1z" fill="#ff7b8a" strokeWidth="0.8" />
         <path d="M5.3 -21.5 q-1 1.4 -2.2 0.6 M5.3 -21.5 q1 1.4 2.2 0.6" fill="none" strokeWidth="1" />
         <path d="M-1 -22 l-5 -1 M-1 -21 l-5 1 M11 -22 l5 -1 M11 -21 l5 1" stroke="#7a5a3a" strokeWidth="0.7" />
+        {/* Zigarette: Filter steckt mittig im Mund */}
+        <g transform="rotate(8 5.3 -20.6)">
+          <rect x="5.3" y="-21.4" width="9" height="1.7" rx="0.4" fill="#fff" strokeWidth="0.7" />
+          <rect x="5.3" y="-21.4" width="2.6" height="1.7" rx="0.4" fill="#e8a25a" strokeWidth="0.7" />
+          {ember("M13.5 -21.4 h1.4 v1.7 h-1.4z")}
+        </g>
+        {smoke(16, -20.6)}
+        {exhale(7, -24)}
       </g>
-      {collar(t, 5, -17.5, 9, 90)}
     </>
-  ), "", 1)),
+  ), "", 1, 14, true)),
   I("pet-fish", "Fisch im Glas", "pet", "pet", petItem((t) => (
     <>
       <path d="M-9.5 -33 A17 17 0 1 0 9.5 -33" fill="#cfeeff" fillOpacity="0.6" stroke="#7fb6d6" strokeWidth="2" />
@@ -1013,40 +1361,13 @@ export const ITEMS: Item[] = [
       {collar(t, 3, -13.5, 7, 75)}
     </>
   ), "bp-hop", 1)),
-  I("pet-parrot", "Papagei", "pet", "pet", petItem((t) => (
-    <>
-      <path d="M-3 -12 L-16 -1 L-12 0 L-1 -9Z" fill="#2b6cb0" />
-      <path d="M-4 -11 L-12 -3 L-10 -2.5 L-2 -9Z" fill="#e63b2e" stroke="none" />
-      <path d="M-1 -6 v6 M-1 0 l-2 0.5 M-1 0 l2 0.5 M3 -6 v6 M3 0 l-2 0.5 M3 0 l2 0.5" stroke="#6b6b6b" strokeWidth="1.4" />
-      <ellipse cx="1" cy="-15" rx="7" ry="10" fill="#e63b2e" transform="rotate(18 1 -15)" />
-      <g className="bp-flap"><path d="M-5 -20 q-4 9 1 15 q6 -6 4 -15z" fill="#f2c12e" /><path d="M-6 -12 q-1 4 2 7 q2 -3 1 -6z" fill="#2b6cb0" stroke="none" /></g>
-      <g className="bp-head">
-        <circle cx="4" cy="-27" r="5.8" fill="#e63b2e" />
-        <ellipse cx="6" cy="-27" rx="2.8" ry="2.4" fill="#fff" />
-        <g className="bp-blink"><circle cx="6.3" cy="-27.4" r="1" fill={O} stroke="none" /></g>
-        <path d="M8.5 -29.5 q5.5 0 5 5.5 q-1.2 -2 -4.5 -1.6z" fill="#efe9dc" />
-        <path d="M9 -25.4 q2 0.4 3 1.6" fill="none" strokeWidth="1" />
-      </g>
-      {collar(t, 4.5, -21, 6, 80)}
-    </>
-  ), "", 1.05, 11)),
-  I("pet-turtle", "Schildkröte", "pet", "pet", petItem((t) => (
-    <>
-      <ellipse cx="-8" cy="-2.5" rx="3.6" ry="2.6" fill="#7cb342" />
-      <ellipse cx="8" cy="-2.5" rx="3.6" ry="2.6" fill="#7cb342" />
-      <path d="M-13 -5 l-4 1.5 l4 1z" fill="#7cb342" />
-      <g className="bp-peek">
-        <ellipse cx="13" cy="-8" rx="5" ry="4" fill="#8bc34a" />
-        <circle cx="14.8" cy="-9.2" r="1.1" fill={O} stroke="none" />
-        <path d="M15.5 -6.8 q1.5 1 2.6 -0.2" fill="none" strokeWidth="0.9" />
-      </g>
-      <path d="M-14 -4 Q-14 -21 0 -21 Q14 -21 14 -4Z" fill={t === 3 ? GOLD : "#8d6e3f"} />
-      <path d="M-6 -4.5 v-6 l6 -4 l6 4 v6 M-6 -10.5 l-6 -2 M6 -10.5 l6 -2 M0 -14.5 v-6" fill="none" stroke={t === 3 ? GOLD_D : "#5d4524"} strokeWidth="1.3" />
-      <rect x="-15" y="-5.5" width="30" height="3.4" rx="1.7" fill="#c5e1a5" />
-      {t >= 1 && <circle cx="-3" cy="-16" r="1.4" fill="#fff" opacity="0.5" stroke="none" />}
-      {t >= 2 && <path d="M8 -15 l1 -2 l1 2 l2 0.4 l-1.6 1.2 l0.6 2 l-2 -1.2 l-2 1.2 l0.6 -2 l-1.6 -1.2z" fill={GOLD} strokeWidth="0.6" />}
-    </>
-  ), "", 1, 15)),
+  I("pet-parrot", "Papagei", "pet", "pet", petItem((t) => drawParrot(t), "", 1.05, 11)),
+  I("pet-parrot-vape", "Vape-Papagei", "pet", "pet", petItem((t) => drawParrot(t, true), "", 1.05, 11, true)),
+  I("pet-turtle", "Schildkröte", "pet", "pet", petItem((t) => drawTurtle(t), "", 1, 15)),
+  I("pet-beagle", "Baby-Beagle Peter", "pet", "pet", petItem((t) => drawBeagle(t), "bp-hop", 0.85, 11, true, "Peter")),
+  I("pet-pig-beer", "Bier-Schweinchen", "pet", "pet", petItem((t) => drawPig(t), "", 1.1, 15, true)),
+  I("pet-mouse-energy", "Energy-Maus", "pet", "pet", petItem((t) => drawMouse(t), "", 1.05, 9, true)),
+  I("pet-turtle-joint", "Chill-Schildkröte", "pet", "pet", petItem((t) => drawTurtle(t, true), "", 1, 15, true)),
   I("pet-frog", "Frosch", "pet", "pet", petItem((t) => (
     <>
       <ellipse cx="-6" cy="-4.5" rx="7.5" ry="5" fill="#4fa84f" />
@@ -2984,6 +3305,7 @@ export const ITEMS: Item[] = [
   }),
   ...COLORS,
 ];
+export const ITEMS: Item[] = ITEMS_RAW.map((i) => (ACT_PETS.has(i.id) ? { ...i, act: true } : i));
 
 /** Schuh über Blitzis Fuß */
 function shoe(a: Anchors, o: { upper: string; accent: string; sole: string; laces: boolean; high?: boolean; shine?: boolean }): ReactNode {

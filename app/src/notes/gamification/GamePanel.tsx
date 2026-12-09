@@ -7,7 +7,7 @@ import { Modal } from "../ui/Popover";
 import { today } from "../util";
 import { Blitzi } from "./Blitzi";
 import { MAX_PRESTIGE, MAX_STAGE, stageName, stageOf, UNLOCKS } from "./evolution";
-import { blitziName } from "./items";
+import { blitziName, ITEMS } from "./items";
 import { PrestigeModal } from "./Prestige";
 import { RewardOverlay } from "./Reward";
 import { DAILY_POINTS, fmtAvg, moodFor, myStats, speech, teamLeaderboard, weekStart, type MyStats } from "./stats";
@@ -89,6 +89,7 @@ export function BlitziCard(props: { member: Member; open: number }) {
   const [variant, setVariant] = useState(0);
   const [evolution, setEvolution] = useState(false);
   const [shop, setShop] = useState(false);
+  const [full, setFull] = useState(false);
   const info = notes.blitzi(props.member.id);
   const stats = info.stats;
   const mood = moodFor(stats, props.open, new Date().getHours());
@@ -98,7 +99,17 @@ export function BlitziCard(props: { member: Member; open: number }) {
   return (
     <div className={`nk-game is-${mood}`}>
       <div className="nk-game-hero">
-        <Blitzi mood={mood} size={128} stage={stage} items={info.items} onTap={() => setVariant((v) => v + 1)} />
+        <Blitzi
+          mood={mood}
+          size={128}
+          stage={stage}
+          items={info.items}
+          title="Blitzi groß ansehen"
+          onTap={() => {
+            setVariant((v) => v + 1);
+            setFull(true);
+          }}
+        />
         <button type="button" className="nk-stage" onClick={() => setEvolution(true)} title="Alle Stufen ansehen">
           <b>
             Stufe {stage}/{MAX_STAGE}
@@ -139,6 +150,7 @@ export function BlitziCard(props: { member: Member; open: number }) {
         </div>
       </div>
       {evolution && <EvolutionModal stage={stage} prestige={info.prestige} items={info.items} onClose={() => setEvolution(false)} />}
+      {full && <BlitziFull name={first || "Blitzi"} mood={mood} stage={stage} items={info.items} onClose={() => setFull(false)} />}
       {shop && <PrestigeModal member={props.member} onClose={() => setShop(false)} />}
     </div>
   );
@@ -200,5 +212,25 @@ export function Celebration() {
   return (
     <RewardOverlay key={c.id} stage={c.stage} items={c.items} name={name} headline={headline} line={line} levelUp={c.levelUp}
       onClose={notes.dismissCelebration} />
+  );
+}
+
+/** Blitzi im Vollbild: groß ansehen, Tiere antippen für ihre Animationen */
+function BlitziFull(props: { name: string; mood: Parameters<typeof Blitzi>[0]["mood"]; stage: number; items: string[]; onClose: () => void }) {
+  const acts = ITEMS.filter((i) => i.act && props.items.includes(i.id)).length;
+  return (
+    <Modal label="Blitzi im Vollbild" onClose={props.onClose} className="nk-blitzi-full">
+      <div className="nk-modal-head">
+        <b>⚡ {props.name}</b>
+        <span className="nk-muted">Stufe {props.stage}/{MAX_STAGE}</span>
+        <button type="button" className="nk-btn is-ghost nk-evo-close" onClick={props.onClose} aria-label="Schließen">
+          ✕
+        </button>
+      </div>
+      <div className="nk-blitzi-full-stage">
+        <Blitzi mood={props.mood} stage={props.stage} items={props.items} fluid />
+      </div>
+      {acts > 0 && <p className="nk-blitzi-full-hint">Tippe auf ein Tier – es zeigt dir seine Animation.</p>}
+    </Modal>
   );
 }

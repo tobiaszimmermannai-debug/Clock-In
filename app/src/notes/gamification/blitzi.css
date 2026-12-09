@@ -12,7 +12,7 @@
 .blitzi.is-sad .blitzi-svg { filter: saturate(.6); }
 .blitzi.is-locked, .blitzi.is-still { cursor: inherit; }
 .blitzi.is-locked .blitzi-svg { filter: brightness(0) opacity(.18); }
-.blitzi.is-still .blitzi-svg, .blitzi.is-still .blitzi-svg * { animation: none !important; }
+.blitzi.is-still .blitzi-svg, .blitzi.is-still .blitzi-svg *:not(.bp-act, .bp-act *) { animation: none !important; }
 .blitzi-glow { animation: blitzi-glow 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .blitzi-sparks path { transform-box: fill-box; transform-origin: center; animation: blitzi-twinkle 1.2s ease-in-out infinite; }
 .blitzi-sparks path:nth-child(2) { animation-delay: .3s; }
@@ -46,6 +46,29 @@
 .bp-breathe { transform-origin: 50% 100%; animation: bp-breathe 1.6s ease-in-out infinite; }
 .bp-scurry { animation: bp-scurry 3.2s ease-in-out infinite; }
 .bp-peek { animation: bp-peek 4s ease-in-out infinite; }
+.bp-exhale { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.bp-act .bp-exhale { animation: bp-exhale 4.4s ease-out both; }
+.bp-act .bp-exhale-late { animation-name: bp-exhale-late; }
+.bp-act .bp-ember { animation: bp-ember 4.4s ease-in-out both; }
+.bp-act .bp-ember-long { animation-name: bp-ember-long; }
+.bp-beer { transform-origin: 12% 25%; }
+.bp-act .bp-beer { animation: bp-beer 3.2s ease-in-out both; }
+.bp-jitter { animation: bp-jitter .18s steps(2) infinite; }
+.bp-drip { opacity: 0; }
+.bp-act .bp-mouse { animation: bp-mouse 5s ease-in-out both; }
+.bp-act .bp-can { transform-origin: center; animation: bp-can 5s ease-in-out both; }
+.bp-act .bp-drip { animation: bp-drip 5s linear both; }
+.bp-act .bp-flex { animation: bp-flexarm 5s ease-in-out both; transform-box: fill-box; transform-origin: 0 100%; }
+.bp-heart { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.bp-act .bp-heart { animation: bp-heart 2.4s ease-out both; }
+.bp-act .bp-hop { animation: bp-hop 1.2s ease-in-out 2; }
+.bp-act .bp-wag { animation-duration: .14s; }
+.bp-puke, .bp-puddle, .bp-fly { opacity: 0; }
+.bp-alt .bp-puke { transform-box: fill-box; transform-origin: 0 0; animation: bp-puke 5s ease-out both; }
+.bp-alt .bp-puddle { transform-box: fill-box; transform-origin: 30% 50%; animation: bp-puddle 5s ease-out both; }
+.bp-alt .bp-fly { transform-box: view-box; animation: bp-fly 1.1s linear infinite, bp-flyin 5s linear both; }
+.bp-alt .bp-heart { animation: none; }
+.bp-smoke { transform-box: fill-box; transform-origin: center; animation: bp-smoke 2.4s ease-out infinite; animation-delay: var(--bps, 0s); }
 .bp-sniff { transform-origin: center; animation: bp-sniff .5s ease-in-out infinite alternate; }
 .bp-chew { animation: bp-chew .35s ease-in-out infinite alternate; }
 .bp-tongue { animation: bp-tongue 1.6s steps(1) infinite; }
@@ -68,6 +91,22 @@
 @keyframes bp-breathe { 50% { transform: scale(1.04, .95); } }
 @keyframes bp-scurry { 0%, 100% { transform: translateX(0); } 40% { transform: translateX(4px); } 60% { transform: translateX(4px); } }
 @keyframes bp-peek { 0%, 100% { transform: translateX(0); } 45%, 55% { transform: translateX(-4px); } }
+@keyframes bp-ember { 0%, 8% { fill: #ff5a1f; } 18%, 40% { fill: #fff3a0; filter: drop-shadow(0 0 1.5px #ffb300); } 55%, 100% { fill: #ff5a1f; } }
+@keyframes bp-ember-long { 0%, 6% { fill: #ff5a1f; } 16%, 58% { fill: #fff3a0; filter: drop-shadow(0 0 2px #ffb300); } 66%, 100% { fill: #ff5a1f; } }
+@keyframes bp-exhale { 0%, 42% { opacity: 0; transform: translate(0, 0) scale(.4); } 50% { opacity: .95; } 100% { opacity: 0; transform: translate(6px, -12px) scale(2); } }
+@keyframes bp-exhale-late { 0%, 66% { opacity: 0; transform: translate(0, 0) scale(.4); } 72% { opacity: .95; } 100% { opacity: 0; transform: translate(7px, -13px) scale(2.2); } }
+@keyframes bp-beer { 0%, 10% { transform: rotate(0); } 28%, 62% { transform: rotate(-60deg); } 82%, 100% { transform: rotate(0); } }
+@keyframes bp-jitter { 0% { transform: translate(-.3px, 0); } 100% { transform: translate(.3px, -.3px); } }
+@keyframes bp-mouse { 0% { transform: translate(0, 0); } 12%, 88% { transform: translate(14px, 22px); } 100% { transform: translate(0, 0); } }
+@keyframes bp-can { 0%, 12% { transform: translate(0, 0) rotate(0); opacity: 1; } 22% { transform: translate(17px, -14px) rotate(0); } 32%, 56% { transform: translate(17px, -14px) rotate(160deg); } 64% { transform: translate(17px, -10px) rotate(160deg) scale(1.1, .3); opacity: 1; } 96% { transform: translate(-30px, -40px) rotate(560deg) scale(7, 2); opacity: 0; } 100% { opacity: 0; } }
+@keyframes bp-drip { 0%, 33% { opacity: 0; } 36%, 54% { opacity: 1; } 57%, 100% { opacity: 0; } }
+@keyframes bp-flexarm { 0%, 14% { transform: rotate(0); } 20%, 60% { transform: rotate(-70deg) scale(1.3); } 70%, 100% { transform: rotate(0); } }
+@keyframes bp-heart { 0%, 15% { opacity: 0; transform: scale(.3); } 35% { opacity: 1; transform: scale(1.3) translateY(-2px); } 100% { opacity: 0; transform: scale(1) translateY(-10px); } }
+@keyframes bp-puke { 0%, 14% { opacity: 0; transform: scale(.2); } 20% { opacity: 1; transform: scale(1); } 46% { opacity: 1; } 54%, 100% { opacity: 0; } }
+@keyframes bp-puddle { 0%, 20% { opacity: 0; transform: scale(.1, .4); } 40% { opacity: 1; transform: scale(1); } 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bp-flyin { 0%, 34% { opacity: 0; } 42%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bp-fly { 0% { translate: 0 0; } 25% { translate: 3px -3px; } 50% { translate: 0 -5px; } 75% { translate: -3px -2px; } 100% { translate: 0 0; } }
+@keyframes bp-smoke { 0% { opacity: 0; transform: translate(0, 2px) scale(.6); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(3px, -9px) scale(1.4); } }
 @keyframes bp-sniff { to { transform: scale(1.3); } }
 @keyframes bp-chew { to { transform: translateY(-1px); } }
 @keyframes bp-tongue { 0%, 100% { opacity: 0; } 50% { opacity: 1; } 60% { opacity: 0; } 70% { opacity: 1; } }
@@ -77,5 +116,9 @@
 @keyframes bp-swim { from { transform: translateX(-3px); } to { transform: translateX(3px) translateY(1px); } }
 @keyframes bp-bubble { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
 @keyframes bp-fire { from { transform: scale(.7); opacity: .7; } to { transform: scale(1.1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .blitzi *, .blitzi-svg { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .blitzi *:not(.bp-act, .bp-act *), .blitzi-svg { animation: none !important; } }
 
+
+/* Schwebende Haustiere (wenn am Boden kein Platz mehr ist) */
+.bp-float { animation: bp-float 3.2s ease-in-out infinite; animation-delay: var(--bpf, 0s); }
+@keyframes bp-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
