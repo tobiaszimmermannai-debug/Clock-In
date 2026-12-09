@@ -1,4 +1,4 @@
-// Blitzis Items: 138 Stück (inkl. 20 Frisuren und 17 Blitzi-Farben), je Prestige (Stufe 30 erreicht) wählt man eines – es bleibt für immer.
+// Blitzis Items: 142 Stück (inkl. 23 Frisuren und 17 Blitzi-Farben), je Prestige (Stufe 30 erreicht) wählt man eines – es bleibt für immer.
 // Jedes Item ist eine eigene SVG-Zeichnung (keine Emojis am Körper) und sitzt an Ankerpunkten, die Blitzi je Stufe
 // neu berechnet (Kopf, Augen, Hände, Arme, Rumpf, Beine, Füße). Die Items entwickeln sich mit:
 // Stufe 1–7 einfach, ab 8 mit mehr Details, ab 20 größer/edler, Stufe 30 in Gold-Edition.
@@ -496,12 +496,20 @@ const petPos = (c: Ctx, scale = 1, w = 14) => {
     const x = Math.min(ext + half + 2, 142 - half) * (c.n === 0 ? -1 : 1);
     return { x, y: 0, size: base, flip: x < 0 ? 1 : -1 };
   }
-  const k = Math.max(1, c.m - 2);
+  // weitere Tiere: links und rechts neben den Füßen, je Seite zwei versetzte Reihen – die Füße bleiben frei
   const i = c.n - 2;
-  const span = Math.min(230, 60 + k * 38);
-  const x = k === 1 ? 0 : -span / 2 + (span * i) / (k - 1);
-  const size = Math.max(16, Math.min(base * 0.7, (span / k) * 1.15));
-  return { x, y: 9, size, flip: x <= 0 ? 1 : -1 };
+  const side = i % 2 === 0 ? -1 : 1;
+  const j = Math.floor(i / 2);
+  const perSide = Math.ceil((c.m - 2 - (side === 1 ? 1 : 0)) / 2) || 1;
+  const cols = Math.max(1, Math.ceil(perSide / 2));
+  const foot = Math.abs(a.feet[0].x) + a.feet[0].rx + 2;
+  const room = 140 - foot;
+  const size = Math.max(14, Math.min(base * 0.62, (room / cols) * 1.35));
+  const col = Math.floor(j / 2);
+  const row = j % 2;
+  const step = room / cols;
+  const x = side * (foot + step * (col + 0.5) + (row ? step * 0.25 : -step * 0.1));
+  return { x, y: row ? 10 : 2, size, flip: x <= 0 ? 1 : -1 };
 };
 
 /** Halsband: ab Stufe 8 rot, ab 20 mit Marke, Stufe 30 in Gold */
@@ -615,7 +623,7 @@ const H = (id: string, name: string, color: string, streak: string, draw: (c: st
   render: hairItem(color, streak, draw, { mid: MID_HAIR.has(id), ...opts }),
 });
 /** Langhaar-/Frauenfrisuren */
-const FEM_HAIR = new Set(["long", "ponytail", "braids", "bob", "bun", "spacebuns", "boxbraids"]);
+const FEM_HAIR = new Set(["long", "ponytail", "braids", "bob", "bun", "spacebuns", "boxbraids", "blondwaves", "sidebraid"]);
 
 /** Blitzi-Frau: Wimpern, Rouge und – wenn kein Oberteil getragen wird – ein Sport-BH */
 function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean, hasGlasses: boolean): Layers & { over?: ReactNode } {
@@ -1643,8 +1651,16 @@ export const ITEMS: Item[] = [
     render: () => ({}),
   },
 
-  // ------------------------------------------------------------- Frisuren (20)
+  // ------------------------------------------------------------- Frisuren (23)
   H("short", "Kurzhaarschnitt", "#5b3a1e", "#c98b4a", (c) => ({ front: P(skullD(-0.42, 1.05, zig(8, -0.42, 0.13)), c) })),
+  H("short-blond", "Blonder Kurzhaarschnitt", "#f0cf6a", "#fff4c2", (c) => ({
+    front: (
+      <>
+        {P(skullD(-0.42, 1.06, zig(8, -0.42, 0.13)), c)}
+        {P("M-0.5 -0.78 Q-0.2 -0.98 0.15 -0.96 M0.25 -0.9 Q0.55 -0.82 0.7 -0.6", "none", shade("#f0cf6a", -0.3), 1.4)}
+      </>
+    ),
+  })),
   H("undercut", "Undercut", "#2b1d14", "#8a6a4a", (c) => ({
     front: (
       <>
@@ -1869,6 +1885,50 @@ export const ITEMS: Item[] = [
     ),
   })),
 
+  H("blondwaves", "Blonde Wellen", "#f3d98a", "#fff6cf", (c) => {
+    // lange, gewellte Mähne: Wellenkante an beiden Seiten (Kontrollpunkt, Endpunkt je Welle)
+    const pts = [0, 1, 2, 3, 4].map((i) => {
+      const y = -0.2 + i * 0.5;
+      return { cx: 1.42 + (i % 2) * 0.08, cy: y + 0.25, x: 1.2 + (i % 2) * 0.12, y: y + 0.5 };
+    });
+    const down = pts.map((p) => ` Q${p.cx} ${p.cy} ${p.x} ${p.y}`).join("");
+    const startY = [-0.3, ...pts.map((p) => p.y)];
+    const startX = [1.1, ...pts.map((p) => p.x)];
+    const up = pts
+      .map((p, i) => ` Q${-p.cx} ${p.cy} ${-startX[i]} ${startY[i]}`)
+      .reverse()
+      .join("");
+    const last = pts[pts.length - 1];
+    return {
+      back: P(`M-1.1 -0.3 Q-1.3 -1.34 0 -1.24 Q1.3 -1.34 1.1 -0.3${down} Q0.9 ${last.y + 0.25} 0.55 ${last.y - 0.05} L-0.55 ${last.y - 0.05} Q-0.9 ${last.y + 0.25} ${-last.x} ${last.y}${up}Z`, c),
+      front: (
+        <>
+          {P(skullD(-0.4, 1.07, part(-0.4, -0.35, -0.96)), c)}
+          {[-1, 1].map((sd) => (
+            <g key={sd}>
+              {P(`M${sd * 0.86} -0.45 Q${sd * 1.06} 0.05 ${sd * 0.9} 0.45 Q${sd * 0.8} 0.8 ${sd * 0.98} 1.2 L${sd * 1.22} 1.12 Q${sd * 1.08} 0.8 ${sd * 1.2} 0.45 Q${sd * 1.3} 0 ${sd * 1.06} -0.55Z`, c)}
+              {P(`M${sd * 1.0} -0.2 Q${sd * 1.12} 0.2 ${sd * 1.02} 0.6`, "none", shade("#f3d98a", -0.25), 1.4)}
+            </g>
+          ))}
+          {P("M-0.25 -0.98 Q-0.7 -0.85 -0.85 -0.5 M0.1 -1.02 Q0.6 -0.95 0.8 -0.6", "none", "#fff6cf", 2)}
+        </>
+      ),
+    };
+  }),
+  H("sidebraid", "Blonder Seitenzopf", "#e9b949", "#fff1b0", (c) => ({
+    front: (
+      <>
+        {P(skullD(-0.4, 1.06, part(-0.4, 0.35, -0.95)), c)}
+        {P("M0.55 -0.88 Q1.1 -0.7 1.04 -0.05 L0.86 -0.1 Q0.9 -0.55 0.5 -0.72Z", c)}
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <ellipse key={i} cx={0.98 + (i % 2 ? 0.07 : -0.03) + i * 0.02} cy={0.02 + i * 0.27} rx="0.2" ry="0.19" fill={c} stroke={O} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        ))}
+        {P("M1.06 1.86 l-0.1 0.3 l0.08 -0.02 l0.06 0.04 l0.06 -0.04 l0.08 0.02z", c, O, 1.8)}
+        {P("M0.96 1.84 l-0.16 -0.1 l0 0.2z M1.16 1.84 l0.16 -0.1 l0 0.2z", "#ec4899", O, 1.6)}
+        {P("M-0.4 -0.95 Q-0.1 -1.05 0.25 -0.95", "none", "#fff1b0", 2)}
+      </>
+    ),
+  })),
   // ------------------------------------------------------------- Tattoos (10)
   I("tattoo-bolt", "Blitz am Arm", "tattoo", "tattoo", (c) => armTattoo(c, (s, t) => <g transform={`scale(${s})`}>{bolt(0, 0, 1.6, t >= 2 ? "#ffcf33" : "none", INK, 1.6)}</g>)),
   I("tattoo-heart", "Herz", "tattoo", "tattoo", (c) =>
@@ -2502,9 +2562,12 @@ export const ITEMS: Item[] = [
     }),
   ),
 
-  // ------------------------------------------------------------- Schuhe (5)
+  // ------------------------------------------------------------- Schuhe (6)
   I("shoes-sneaker", "Sneaker", "shoes", "shoes", ({ a, t }) => ({
     legs: shoe(a, { upper: ["#ffffff", "#ffffff", "#1d1d22", "#ffffff"][t], accent: ["#2f80ed", "#e5484d", "#22d3ee", GOLD][t], sole: t === 2 ? "#22d3ee" : "#f4f4f4", laces: true }),
+  })),
+  I("shoes-sneaker-black", "Schwarze Sneaker", "shoes", "shoes", ({ a, t }) => ({
+    legs: shoe(a, { upper: "#1d1d22", accent: ["#ffffff", "#e5484d", "#ffffff", GOLD][t], sole: t === 3 ? GOLD_L : t === 2 ? "#1d1d22" : "#f4f4f4", laces: true, shine: t >= 2 }),
   })),
   I("shoes-boots", "Stiefel", "shoes", "shoes", ({ a, t }) => ({
     legs: shoe(a, { upper: t === 3 ? "#3a2914" : "#8b5a2b", accent: t === 3 ? GOLD : "#6b4220", sole: "#2b2f36", laces: true, high: true }),

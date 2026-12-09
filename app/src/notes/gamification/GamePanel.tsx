@@ -94,7 +94,7 @@ export function BlitziCard(props: { member: Member; open: number }) {
   const mood = moodFor(stats, props.open, new Date().getHours());
   const first = props.member.name === "Ich" ? "" : (info.nickname ?? props.member.name.split(" ")[0]);
   const stage = info.stage;
-  const ready = stage >= MAX_STAGE && info.items.length < MAX_PRESTIGE && canPrestige(notes, props.member);
+  const ready = info.earnedStage >= MAX_STAGE && info.items.length < MAX_PRESTIGE && canPrestige(notes, props.member);
   return (
     <div className={`nk-game is-${mood}`}>
       <div className="nk-game-hero">

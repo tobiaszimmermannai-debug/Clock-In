@@ -35,12 +35,13 @@ function toRow(p: PagePatch): Record<string, unknown> {
   return row;
 }
 
-const toProfile = (r: { user_id: string; nickname: string | null; prestige: number; items: string[] | null; reset_day: string | null }): BlitziProfile => ({
+const toProfile = (r: { user_id: string; nickname: string | null; prestige: number; items: string[] | null; reset_day: string | null; min_stage?: number | null }): BlitziProfile => ({
   userId: r.user_id,
   nickname: r.nickname,
   prestige: r.prestige ?? 0,
   items: r.items ?? [],
   resetDay: r.reset_day ? String(r.reset_day).slice(0, 10) : null,
+  minStage: r.min_stage ?? null,
 });
 
 export class SupabaseStore implements NotesStore {
@@ -123,15 +124,15 @@ export class SupabaseStore implements NotesStore {
   }
 
   async blitziProfiles(): Promise<BlitziProfile[]> {
-    const { data, error } = await this.db.from("blitzi_profiles").select("user_id, nickname, prestige, items, reset_day");
+    const { data, error } = await this.db.from("blitzi_profiles").select("user_id, nickname, prestige, items, reset_day, min_stage");
     if (error) return [];
-    return ((data ?? []) as { user_id: string; nickname: string | null; prestige: number; items: string[] | null; reset_day: string | null }[]).map(toProfile);
+    return ((data ?? []) as { user_id: string; nickname: string | null; prestige: number; items: string[] | null; reset_day: string | null; min_stage?: number | null }[]).map(toProfile);
   }
 
   async prestige(userId: string, items: string[], nickname?: string): Promise<BlitziProfile> {
     const { data, error } = await this.db.rpc("blitzi_prestige", { p_user: userId, p_items: items, p_nickname: nickname ?? null });
     if (error) throw new Error(error.message);
-    return toProfile(data as { user_id: string; nickname: string | null; prestige: number; items: string[] | null; reset_day: string | null });
+    return toProfile(data as { user_id: string; nickname: string | null; prestige: number; items: string[] | null; reset_day: string | null; min_stage?: number | null });
   }
 
   async hereToday(): Promise<Record<string, string>> {

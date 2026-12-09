@@ -6,6 +6,8 @@ import { blitziStreak, myStats, type MyStats } from "./stats";
 
 export type BlitziInfo = {
   stage: number;
+  /** Stufe nur aus der Serie (ohne feste Mindeststufe) – zählt fürs Prestige */
+  earnedStage: number;
   /** Serie seit dem letzten Prestige (für die Stufe) */
   streak: number;
   prestige: number;
@@ -18,7 +20,8 @@ export function blitziInfo(userId: string, completions: Completion[], workDays: 
   const stats = myStats(userId, completions, { today, workDays });
   const streak = blitziStreak(userId, completions, workDays, today, profile);
   return {
-    stage: stageOf(streak),
+    stage: Math.max(stageOf(streak), profile?.minStage ?? 1),
+    earnedStage: stageOf(streak),
     streak,
     prestige: profile?.prestige ?? 0,
     items: profile?.items ?? [],

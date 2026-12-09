@@ -186,7 +186,15 @@ export type Completion = {
 };
 
 /** Blitzi: Prestige (wie oft Stufe 30 + Item gewählt), Items (für immer), Spitzname */
-export type BlitziProfile = { userId: string; nickname: string | null; prestige: number; items: string[]; resetDay: string | null };
+export type BlitziProfile = {
+  userId: string;
+  nickname: string | null;
+  prestige: number;
+  items: string[];
+  resetDay: string | null;
+  /** feste Mindeststufe (vom Admin gesetzt), sonst nur nach Serie */
+  minStage?: number | null;
+};
 
 /** Ausstempel-Statistik einer Schicht (Clock-In, shift_reports) */
 export type ShiftReport = {

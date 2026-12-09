@@ -8,7 +8,7 @@ export const MAX_STAGE = 30;
 export const stageOf = (streak: number) => Math.min(MAX_STAGE, Math.max(0, Math.floor(streak)) + 1);
 
 /** Items im Katalog = so viele kann man höchstens sammeln */
-export const MAX_PRESTIGE = 138;
+export const MAX_PRESTIGE = 142;
 /** Beim ersten Prestige darf man so viele Items wählen, danach 1 */
 export const FIRST_PICKS = 3;
 
