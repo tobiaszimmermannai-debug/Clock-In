@@ -5,7 +5,7 @@
 import "./blitzi.css";
 import { useId, useState, type ReactNode } from "react";
 import { atStage, detailOf, MAX_STAGE } from "./evolution";
-import { type Anchors, itemLayer } from "./items";
+import { type Anchors, hidesCap, itemLayer } from "./items";
 import type { Mood } from "./stats";
 
 const OUTLINE = "#3a2914";
@@ -262,18 +262,25 @@ export function Blitzi(props: BlitziProps) {
 
   // Ankerpunkte für Items (wachsen mit der Stufe mit)
   const anchors: Anchors = {
+    stage,
     head: { cy: head.cy, rx: head.rx, ry: head.ry },
     eye: { x: eye.x, y: eye.y },
     mouthY: head.cy + 15,
     neckY: head.cy + head.ry * 0.85,
     chest: { cy: chest.cy, rx: chest.rx },
+    belly: { cy: belly.cy, rx: belly.rx, ry: belly.ry },
     beltY,
+    hasBelt: belt,
     bellyRx: Math.max(belly.rx, chest.rx * 0.8),
-    hands: arms.map((p) => ({ x: p.hx, y: p.hy })),
-    arms: arms.map((p) => ({ x: (p.sx + p.ex) / 2, y: (p.sy + p.ey) / 2, w: arm.w })),
-    feet: [-1, 1].map((s) => ({ x: s * foot.x, y: foot.y, rx: foot.rx })),
+    shoulder: { x: sh.x, y: sh.y, r: sh.r },
+    armW: arm.w,
+    armPts: arms.map((p) => ({ side: p.side, sx: p.sx, sy: p.sy, ex: p.ex, ey: p.ey, hx: p.hx, hy: p.hy })),
+    thigh: { x: thigh.x, y: thigh.y, rx: thigh.rx, ry: thigh.ry },
+    feet: [-1, 1].map((s) => ({ x: s * foot.x, y: foot.y, rx: foot.rx, ry: foot.ry })),
     torsoClip: `${uid}-torso`,
+    skin: `url(#${uid}-body)`,
   };
+  const ownCap = !hidesCap(props.items);
 
   const tap = () => {
     setJump((j) => j + 1);
@@ -461,7 +468,7 @@ export function Blitzi(props: BlitziProps) {
             })()}
           </g>
 
-          {itemLayer(props.items, anchors, "back")}
+          {itemLayer(props.items, anchors, "back", uid)}
           {ear(-1)}
           {ear(1)}
 
@@ -550,7 +557,7 @@ export function Blitzi(props: BlitziProps) {
             </g>
           )}
 
-          {itemLayer(props.items, anchors, "body")}
+          {itemLayer(props.items, anchors, "body", uid)}
 
           {/* Beine */}
           <Blob shapes={legs} fill={`url(#${uid}-body)`} />
@@ -582,10 +589,13 @@ export function Blitzi(props: BlitziProps) {
             </g>
           )}
 
+          {itemLayer(props.items, anchors, "legs", uid)}
+
           {/* Kopf */}
           <Blob shapes={headShapes} fill={`url(#${uid}-body)`} />
 
           {/* Kappe */}
+          {ownCap && (
           <g className="blitzi-cap">
             <path
               d={`M${-capHalf} ${capBase} A${capRx} ${capRy} 0 0 1 ${capHalf} ${capBase} Z`}
@@ -605,6 +615,7 @@ export function Blitzi(props: BlitziProps) {
             <circle cx="0" cy={logo.y} r={logo.r} fill="#fff" stroke="#d9d9de" strokeWidth="1.2" />
             {bolt(0, logo.y, logo.r / 6.2, gold ? GOLD : YELLOW_BOTTOM, OUTLINE, 1.3)}
           </g>
+          )}
 
           {/* Gesicht */}
           <g className="blitzi-face">
@@ -694,7 +705,7 @@ export function Blitzi(props: BlitziProps) {
             </g>
           )}
 
-          {itemLayer(props.items, anchors, "front")}
+          {itemLayer(props.items, anchors, "front", uid)}
         </g>
       </svg>
     </Tag>
