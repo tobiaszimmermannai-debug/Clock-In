@@ -39,6 +39,8 @@ export type Anchors = {
   /** [links, rechts] */
   armPts: ArmPoints[];
   thigh: { x: number; y: number; rx: number; ry: number };
+  /** Blitzi-Frau: Hüfte */
+  hips?: { cy: number; rx: number; ry: number };
   feet: { x: number; y: number; rx: number; ry: number }[];
   torsoClip: string;
   /** Füllung von Blitzis Haut (Farbverlauf) – zum Nachzeichnen der Pfote über gehaltenen Dingen */
@@ -627,28 +629,93 @@ const FEM_HAIR = new Set(["long", "ponytail", "braids", "bob", "bun", "spacebuns
 
 /** Blitzi-Frau: Wimpern, Rouge und – wenn kein Oberteil getragen wird – ein Sport-BH */
 function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean, hasGlasses: boolean): Layers & { over?: ReactNode } {
-  // mit Brille keine Wimpern – sonst wirkt die Brille verdeckt
+  // Gym-Girl-Look: geschwungene Wimpern + Lidstrich, rosiges Rouge, goldene Creolen, Crop-Sport-BH
+  const eyeRy = 7.6;
   const lashes = hasGlasses ? null : (
-    <g stroke={O} strokeWidth="2" strokeLinecap="round" fill="none">
-      {[-1, 1].map((s) =>
-        [-75, -45, -18].map((deg, i) => {
-          const r = (deg * Math.PI) / 180;
-          const x = s * (a.eye.x + Math.cos(r) * 6);
-          const y = a.eye.y + Math.sin(r) * 7.6;
-          const len = 4 + i;
-          return <path key={`${s}${i}`} d={`M${x} ${y} l${s * Math.cos(r - 0.5) * len} ${Math.sin(r - 0.5) * len}`} />;
-        }),
-      )}
+    <g stroke={O} strokeLinecap="round" fill="none">
+      {[-1, 1].map((s) => (
+        <g key={s}>
+          {/* Lidstrich mit kleinem Flügel nach außen */}
+          <path d={`M${s * (a.eye.x - 5.5)} ${a.eye.y - eyeRy * 0.55} Q${s * a.eye.x} ${a.eye.y - eyeRy * 1.12} ${s * (a.eye.x + 6.4)} ${a.eye.y - eyeRy * 0.45} L${s * (a.eye.x + 10)} ${a.eye.y - eyeRy * 0.95}`} strokeWidth="2.4" strokeLinejoin="round" />
+          {[-62, -32, -8].map((deg, i) => {
+            const r = (deg * Math.PI) / 180;
+            const x = s * (a.eye.x + Math.cos(r) * 6.2);
+            const y = a.eye.y + Math.sin(r) * eyeRy;
+            const len = 4.2 + i * 1.4;
+            const ex = s * Math.cos(r - 0.35) * len;
+            const ey = Math.sin(r - 0.35) * len;
+            return <path key={i} d={`M${x} ${y} q${ex * 0.3 + s * 1.2} ${ey * 0.7} ${ex} ${ey}`} strokeWidth="2" />;
+          })}
+        </g>
+      ))}
     </g>
   );
-  const blush = [-1, 1].map((s) => <ellipse key={s} cx={s * a.head.rx * 0.62} cy={a.eye.y + 11} rx="6" ry="3.2" fill="#ff6b9a" opacity="0.35" />);
+  const blush = [-1, 1].map((s) => (
+    <g key={s}>
+      <ellipse cx={s * a.head.rx * 0.62} cy={a.eye.y + 11} rx="7" ry="3.8" fill="#ff5c93" opacity="0.42" />
+      <circle cx={s * a.head.rx * 0.62 - 2} cy={a.eye.y + 9.6} r="1.1" fill="#fff" opacity="0.8" />
+    </g>
+  ));
+  // goldene Creolen an den Kopfseiten
+  const hoops = [-1, 1].map((s) => {
+    const x = s * a.head.rx * 0.96;
+    const y = a.head.cy + a.head.ry * 0.6;
+    return (
+      <g key={`o${s}`}>
+        <circle cx={x} cy={y + 4.6} r="4.4" fill="none" stroke={GOLD_D} strokeWidth="2.8" />
+        <circle cx={x} cy={y + 4.6} r="4.4" fill="none" stroke={GOLD} strokeWidth="1.5" />
+      </g>
+    );
+  });
+  const face = <g>{blush}{lashes}{hoops}</g>;
   const y1 = Math.min(a.shoulder.y, a.chest.cy) - 2;
-  const y2 = a.chest.cy + Math.max(10, (a.belly.cy - a.chest.cy) * 0.5) + 4;
+  const lc1 = t === 3 ? "#26262c" : "#b77dff";
+  const lc2 = t === 3 ? "#121215" : "#ff6fb1";
+  // High-Waist-Leggings passend zum Sport-BH: über Hüfte und Oberschenkel
+  const th = a.thigh;
+  const hp = a.hips;
+  const wb = hp ? hp.cy - hp.ry * 0.62 : th.y - th.ry;
+  const lg = `url(#${k}-legg)`;
+  const legs = (
+    <g>
+      <defs>
+        <linearGradient id={`${k}-legg`} gradientUnits="userSpaceOnUse" x1="0" y1={wb} x2="0" y2={th.y + th.ry}>
+          <stop offset="0" stopColor={lc1} />
+          <stop offset="1" stopColor={lc2} />
+        </linearGradient>
+        <clipPath id={`${k}-legc`}>
+          <rect x="-200" y={wb} width="400" height="300" />
+        </clipPath>
+      </defs>
+      {hp && (
+        <g clipPath={`url(#${k}-legc)`}>
+          <ellipse cx="0" cy={hp.cy} rx={hp.rx} ry={hp.ry} fill={lg} stroke={O} strokeWidth="3" />
+        </g>
+      )}
+      {[-1, 1].map((s) => (
+        <ellipse key={s} cx={s * th.x} cy={th.y} rx={th.rx} ry={th.ry} fill={lg} stroke={O} strokeWidth="3" />
+      ))}
+      {hp && (
+        <g clipPath={`url(#${k}-legc)`}>
+          {/* Hüfte über die Innenkonturen der Beine legen – ein durchgehendes Stück Stoff */}
+          <ellipse cx="0" cy={hp.cy} rx={hp.rx - 1.5} ry={hp.ry - 1.5} fill={lg} />
+          <path d={`M${-hp.rx * 0.98} ${wb} H${hp.rx * 0.98}`} stroke={t === 3 ? GOLD : "#fff"} strokeWidth="4" />
+          <path d={`M${-hp.rx} ${wb - 2} H${hp.rx}`} stroke={O} strokeWidth="2.4" />
+          {/* Po-Rundung angedeutet */}
+          {[-1, 1].map((s) => (
+            <path key={s} d={`M${s * hp.rx * 0.12} ${hp.cy + hp.ry * 0.85} Q${s * hp.rx * 0.55} ${hp.cy + hp.ry * 0.25} ${s * hp.rx * 0.9} ${hp.cy + hp.ry * 0.3}`} fill="none" stroke={O} strokeWidth="1.8" opacity="0.4" />
+          ))}
+        </g>
+      )}
+      {[-1, 1].map((s) => (
+        <path key={`st${s}`} d={`M${s * (th.x + th.rx * 0.55)} ${th.y - th.ry * 0.78} Q${s * (th.x + th.rx * 0.98)} ${th.y} ${s * (th.x + th.rx * 0.6)} ${th.y + th.ry * 0.75}`} fill="none" stroke={t === 3 ? GOLD : "#fff"} strokeWidth="2" opacity="0.8" />
+      ))}
+    </g>
+  );
+  const y2 = a.chest.cy + Math.max(8, (a.belly.cy - a.chest.cy) * 0.36) + 3;
   const neck = lerp(y1, y2, 0.45);
   const w = Math.max(a.chest.rx, a.bellyRx * 0.7) * 0.55;
-  // Oberweite: zwei runde Formen auf der Brust, wachsen mit dem Körper mit
   const bust = { x: w * 0.48, y: lerp(neck, y2, 0.5), rx: Math.max(6, w * 0.42), ry: Math.max(4, (y2 - neck) * 0.4) };
-  // nur zwei sanfte Bögen – angedeutet, nicht betont
   const bustLines = (color: string, op: number) => (
     <g clipPath={`url(#${a.torsoClip})`} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" opacity={op}>
       {[-1, 1].map((s) => (
@@ -656,48 +723,54 @@ function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean, hasGlass
       ))}
     </g>
   );
-  const shine = (op: number) =>
-    [-1, 1].map((sd) => (
-      <ellipse key={`h${sd}`} cx={sd * bust.x - bust.rx * 0.25} cy={bust.y - bust.ry * 0.3} rx={bust.rx * 0.45} ry={bust.ry * 0.3} fill="#fff" opacity={op} />
-    ));
-  if (hasTop)
-    return {
-      front: <g>{blush}{lashes}</g>,
-      over: (
-        <g>
-          {bustLines(O, 0.35)}
-        </g>
-      ),
-    };
-  const col = t === 3 ? "#1d1d22" : "#e84393";
-  const trim = t === 3 ? GOLD : t >= 1 ? "#ffffff" : "#c2185b";
+  if (hasTop) return { front: face, legs, over: <g>{bustLines(O, 0.35)}</g> };
+  const gold = t === 3;
+  const c1 = gold ? "#26262c" : "#c58cff";
+  const c2 = gold ? "#121215" : "#ff6fb1";
+  const trim = gold ? GOLD : "#ffffff";
   const clip = `${k}-bra`;
-  const edge = `M-200 ${y1} H${-w} Q0 ${neck + 6} ${w} ${y1} H200`;
+  const grad = `${k}-brag`;
+  // tiefer, runder Ausschnitt; schmaler Crop-Top, der den Bauch frei lässt
+  const edge = `M-200 ${y1} H${-w} Q0 ${neck + 10} ${w} ${y1} H200`;
   return {
     body: (
       <g clipPath={`url(#${a.torsoClip})`}>
-        <clipPath id={clip}>
-          <path d={`${edge} V${y2} H-200Z`} />
-        </clipPath>
+        <defs>
+          <linearGradient id={grad} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor={c1} />
+            <stop offset="1" stopColor={c2} />
+          </linearGradient>
+          <clipPath id={clip}>
+            <path d={`${edge} V${y2} H-200Z`} />
+          </clipPath>
+        </defs>
         <g clipPath={`url(#${clip})`}>
-          <rect x="-200" y={y1 - 10} width="400" height={y2 - y1 + 12} fill={col} />
+          <rect x="-200" y={y1 - 10} width="400" height={y2 - y1 + 16} fill={`url(#${grad})`} />
           {[-1, 1].map((s) => <ellipse key={s} cx={s * a.shoulder.x} cy={a.shoulder.y} rx={a.shoulder.r * 1.2} ry={a.shoulder.r * 1.2} fill={a.skin} />)}
-          {shine(0.12)}
-          <rect x="-200" y={y2 - 6} width="400" height="6" fill={trim} />
-          {t >= 2 && <path d={`M0 ${neck + 4} V${y2 - 6}`} stroke={trim} strokeWidth="2" />}
+          {[-1, 1].map((sd) => (
+            <ellipse key={`h${sd}`} cx={sd * bust.x - bust.rx * 0.25} cy={bust.y - bust.ry * 0.3} rx={bust.rx * 0.45} ry={bust.ry * 0.3} fill="#fff" opacity="0.18" />
+          ))}
+          <rect x="-200" y={y2 - 5} width="400" height="5" fill={trim} />
         </g>
-        {bustLines(t === 3 ? GOLD : O, t === 3 ? 0.8 : 0.45)}
-        <path d={`M${-w} ${y1} Q0 ${neck + 6} ${w} ${y1}`} stroke={O} strokeWidth="2.4" fill="none" />
+        {bustLines(gold ? GOLD : O, gold ? 0.8 : 0.4)}
+        <path d={`M${-w} ${y1} Q0 ${neck + 10} ${w} ${y1}`} stroke={O} strokeWidth="2.4" fill="none" />
         <path d={`M-200 ${y2} H200`} stroke={O} strokeWidth="2.4" />
+        {/* dünne Träger, kreuzen im Rücken */}
         {[-1, 1].map((s) => (
-          <path key={s} d={`M${s * w} ${y1} L${s * (a.shoulder.x - a.shoulder.r * 0.3)} ${a.shoulder.y - a.shoulder.r * 0.9}`} stroke={col} strokeWidth="5" strokeLinecap="round" />
+          <path key={s} d={`M${s * w} ${y1} L${s * (a.shoulder.x - a.shoulder.r * 0.3)} ${a.shoulder.y - a.shoulder.r * 0.9}`} stroke={c1} strokeWidth="4" strokeLinecap="round" />
         ))}
-        {t === 3 && star(0, lerp(neck + 6, y2 - 6, 0.5), 4, GOLD, GOLD_D, 0.8)}
+        {/* kleines Herz-Logo */}
+        <path d={heartD(w * 0.62, lerp(neck, y2, 0.62) - 1, gold ? 3.4 : 3)} fill={trim} opacity="0.9" />
+        {gold && star(0, lerp(neck + 6, y2 - 6, 0.5), 3.4, GOLD, GOLD_D, 0.8)}
       </g>
     ),
-    front: <g>{blush}{lashes}</g>,
+    legs,
+    front: face,
   };
 }
+/** kleines Herz (Mitte oben bei x/y, Größe r) */
+const heartD = (x: number, y: number, r: number) =>
+  `M${x} ${y + r} C${x - r * 1.7} ${y - r * 0.1} ${x - r * 0.7} ${y - r * 1.3} ${x} ${y - r * 0.35} C${x + r * 0.7} ${y - r * 1.3} ${x + r * 1.7} ${y - r * 0.1} ${x} ${y + r}Z`;
 const MID_HAIR = new Set(["afro", "ponytail", "braids", "bob", "mullet"]);
 
 // ---------------------------------------------------------------------------------------------
@@ -2969,7 +3042,7 @@ export function itemLayer(ids: string[] | undefined, a: Anchors, layer: Layer, u
   // Blitzi-Frau: Sport-BH direkt auf dem Rumpf, Wimpern/Rouge vor Brillen, Bärten und Hüten
   const femAll = worn.some((w) => w.item.fem) ? femLayers(a, t, `${uid}-fem`, count("top") > 0, count("eyes") > 0) : null;
   const fem = femAll?.[layer];
-  const femAt = SLOT_ORDER.indexOf(layer === "body" ? "color" : "beard");
+  const femAt = SLOT_ORDER.indexOf(layer === "front" ? "beard" : "color");
   const out: ReactNode[] = [];
   let placed = !fem;
   for (const { item, n } of worn) {
@@ -2985,6 +3058,9 @@ export function itemLayer(ids: string[] | undefined, a: Anchors, layer: Layer, u
   if (layer === "body" && femAll?.over) out.push(<g key="fem-over">{femAll.over}</g>);
   return out;
 }
+
+/** Trägt Blitzi eine Frauenfrisur? (dann femininer Körperbau) */
+export const isFem = (ids: string[] | undefined) => wornItems(ids).some((w) => w.item.fem);
 
 /** Gewählte Blitzi-Farbe (die zuletzt gewählte) */
 export const skinOf = (ids: string[] | undefined): Skin | undefined => wornItems(ids).find((w) => w.item.skin)?.item.skin;

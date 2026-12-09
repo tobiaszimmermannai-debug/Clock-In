@@ -5,7 +5,7 @@
 import "./blitzi.css";
 import { useId, useState, type ReactNode } from "react";
 import { atStage, detailOf, MAX_STAGE } from "./evolution";
-import { type Anchors, hidesCap, itemLayer, skinGlitter, skinOf } from "./items";
+import { type Anchors, hidesCap, isFem, itemLayer, skinGlitter, skinOf } from "./items";
 import type { Mood } from "./stats";
 
 const OUTLINE = "#3a2914";
@@ -142,7 +142,7 @@ export function Blitzi(props: BlitziProps) {
   const { mood } = props;
   const stage = Math.min(MAX_STAGE, Math.max(1, Math.round(props.stage ?? 12)));
   const at = (...values: number[]) => atStage(stage, values);
-  const detail = detailOf(stage);
+  const detail0 = detailOf(stage);
   const coins = Math.max(0, Math.floor(props.coins ?? 0));
 
   // Münzhaufen
@@ -163,13 +163,37 @@ export function Blitzi(props: BlitziProps) {
   const chest = { cy: at(-66, -74, -76, -92, -106, -116, -120), rx: at(56, 44, 27, 38, 56, 70, 78), ry: at(26, 26, 22, 26, 32, 38, 42) };
   const sh = { x: at(48, 38, 24, 36, 58, 72, 80), y: at(-66, -74, -80, -100, -118, -128, -132), r: at(14, 13, 10, 15, 22, 28, 31) };
   const traps = { rx: at(0, 0, 0, 18, 38, 52, 58), ry: at(0, 0, 0, 9, 18, 24, 27) };
-  const lats = at(0, 0, 0, 10, 22, 32, 38);
+  const latsRaw = at(0, 0, 0, 10, 22, 32, 38);
   const thigh = { x: at(44, 34, 17, 21, 28, 34, 38), y: at(-14, -14, -12, -14, -18, -21, -23), rx: at(30, 24, 13, 17, 24, 30, 34), ry: at(17, 15, 12, 15, 22, 27, 30) };
   const foot = { x: at(60, 48, 23, 28, 36, 42, 46), y: at(-4, -4, -3, -3, -3, -3, -3), rx: at(24, 19, 13, 14, 16, 18, 20), ry: at(16, 13, 8, 9, 10, 11, 12) };
   const arm = { w: at(18, 15, 11, 15, 22, 28, 32), up: at(22, 22, 22, 28, 34, 36, 38), fore: at(22, 22, 20, 26, 30, 33, 35), biceps: at(0, 0, 0, 9, 18, 25, 29) };
   const patch = { cy: at(-46, -46, -48, -54, -58, -61, -62), rx: at(64, 44, 20, 20, 24, 26, 26), ry: at(40, 34, 26, 29, 32, 35, 36) };
   const beltY = at(-36, -38, -38, -40, -44, -46, -47);
   const earScale = at(1, 1.05, 1.15, 1.15, 1.1, 1.05, 1.05);
+
+  // Blitzi-Frau: weniger Oberkörper-Masse, dafür Hüfte/Po und Bauch betont (wirkt erst ab den sportlichen Stufen)
+  const fem = isFem(props.items);
+  const fm = fem ? Math.min(1, Math.max(0, (stage - 6) / 20)) : 0;
+  const f = (v: number, k: number) => v * (1 - (1 - k) * fm);
+  if (fem) {
+    chest.rx = f(chest.rx, 0.68);
+    chest.ry = f(chest.ry, 0.8);
+    sh.x = f(sh.x, 0.74);
+    sh.r = f(sh.r, 0.62);
+    sh.y = f(sh.y, 0.94);
+    traps.rx = f(traps.rx, 0.3);
+    traps.ry = f(traps.ry, 0.3);
+    arm.w = f(arm.w, 0.66);
+    arm.biceps = f(arm.biceps, 0.42);
+    arm.up = f(arm.up, 0.9);
+    arm.fore = f(arm.fore, 0.9);
+    belly.rx = f(belly.rx, 0.84);
+    thigh.rx = f(thigh.rx, 1.06);
+    thigh.x = f(thigh.x, 1.04);
+  }
+  const fLats = fem ? 0.35 : 1;
+  // Frau: Bauchmuskeln bleiben, Brust-/Rückenlinien und Adern fallen weg
+  const detail = fem ? { ...detail0, pecs: Math.min(detail0.pecs, 1), lats: false as typeof detail0.lats, veins: 0 } : detail0;
 
   // ---------------- Haltung ----------------
   type Pose = "rest" | "cheer" | "flex" | "droop";
@@ -221,8 +245,12 @@ export function Blitzi(props: BlitziProps) {
     { e: [p.hx, p.hy, arm.w * 0.64, arm.w * 0.6] as Ellipse },
   ];
 
+  const lats = latsRaw * (1 - (1 - fLats) * fm);
+  // Hüfte/Po: breite, runde Form unten am Rumpf
+  const hips = fem && fm > 0 ? { cy: belly.cy + belly.ry * 0.22, rx: belly.rx * (1 + 0.75 * fm), ry: belly.ry * 0.6 } : null;
   const torso: Shape[] = [
     { e: [0, belly.cy, belly.rx, belly.ry] },
+    ...(hips ? [{ e: [0, hips.cy, hips.rx, hips.ry] as Ellipse }] : []),
     { e: [0, chest.cy, chest.rx, chest.ry] },
     ...(lats > 1
       ? ([-1, 1].map((s) => ({ l: [s * (sh.x - sh.r * 0.4), sh.y + sh.r * 0.7, s * belly.rx * 0.78, belly.cy - belly.ry * 0.25, lats] })) as Shape[])
@@ -287,6 +315,7 @@ export function Blitzi(props: BlitziProps) {
     armW: arm.w,
     armPts: arms.map((p) => ({ side: p.side, sx: p.sx, sy: p.sy, ex: p.ex, ey: p.ey, hx: p.hx, hy: p.hy })),
     thigh: { x: thigh.x, y: thigh.y, rx: thigh.rx, ry: thigh.ry },
+    hips: hips ?? undefined,
     feet: [-1, 1].map((s) => ({ x: s * foot.x, y: foot.y, rx: foot.rx, ry: foot.ry })),
     torsoClip: `${uid}-torso`,
     skin: `url(#${uid}-body)`,
