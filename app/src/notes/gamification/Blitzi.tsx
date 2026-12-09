@@ -5,7 +5,7 @@
 import "./blitzi.css";
 import { useId, useState, type ReactNode } from "react";
 import { atStage, detailOf, MAX_STAGE } from "./evolution";
-import { type Anchors, hidesCap, itemLayer } from "./items";
+import { type Anchors, hidesCap, itemLayer, skinGlitter, skinOf } from "./items";
 import type { Mood } from "./stats";
 
 const OUTLINE = "#3a2914";
@@ -257,6 +257,17 @@ export function Blitzi(props: BlitziProps) {
   const sweat = stage >= 10;
   const belt = stage >= 12;
   const gold = stage >= MAX_STAGE;
+  // Blitzi-Farbe (Prestige) – sonst gelb
+  const sk = skinOf(props.items);
+  const skin = {
+    stops: sk?.stops ?? [YELLOW_TOP, YELLOW_BOTTOM],
+    cream: sk?.cream ?? CREAM,
+    muscle: sk?.muscle ?? MUSCLE,
+    vein: sk?.vein ?? VEIN,
+    tip: sk?.tip ?? "#ff8a3d",
+    abs: sk?.abs ?? ["#ffd977", "#ffe9a8"],
+  };
+  const patterned = Boolean(sk && (sk.spots || gold));
   const donut = stage <= 3;
   const grin = stage >= 20;
 
@@ -303,7 +314,7 @@ export function Blitzi(props: BlitziProps) {
         <g clipPath={`url(#${clip})`}>
           <circle cx={cx + 1.8} cy={eye.y - 2.4} r="2.3" fill="#fff" />
           <circle cx={cx - 2} cy={eye.y + 2.6} r="1" fill="#fff" opacity="0.8" />
-          {lid > 0 && <rect x={cx - 8} y={eye.y - eye.ry - 1} width="16" height={eye.ry * 2 * lid + 1} fill={YELLOW_TOP} />}
+          {lid > 0 && <rect x={cx - 8} y={eye.y - eye.ry - 1} width="16" height={eye.ry * 2 * lid + 1} fill={skin.stops[0]} />}
         </g>
         {lid > 0 && (
           <path
@@ -407,13 +418,30 @@ export function Blitzi(props: BlitziProps) {
     >
       <svg key={jump} className={jump ? "blitzi-svg is-jump" : "blitzi-svg"} viewBox={`${-VB_W / 2} ${vbTop} ${VB_W} ${vbHeight}`} aria-hidden>
         <defs>
-          <linearGradient id={`${uid}-body`} gradientUnits="userSpaceOnUse" x1="0" y1={head.cy - head.ry} x2="0" y2="0">
-            <stop offset="0" stopColor={YELLOW_TOP} />
-            <stop offset="1" stopColor={YELLOW_BOTTOM} />
+          <linearGradient
+            id={patterned ? `${uid}-bodyg` : `${uid}-body`}
+            gradientUnits="userSpaceOnUse"
+            x1={sk?.diag ? -110 : 0}
+            y1={head.cy - head.ry}
+            x2={sk?.diag ? 110 : 0}
+            y2="0"
+          >
+            {skin.stops.map((c, i) => (
+              <stop key={i} offset={i / (skin.stops.length - 1)} stopColor={c} />
+            ))}
           </linearGradient>
+          {patterned && (
+            <pattern id={`${uid}-body`} patternUnits="userSpaceOnUse" x="-150" y="-290" width="300" height="310">
+              <g transform="translate(150 290)">
+                <rect x="-150" y="-290" width="300" height="310" fill={`url(#${uid}-bodyg)`} />
+                {sk?.spots?.(stage >= MAX_STAGE ? 3 : stage >= 20 ? 2 : stage >= 8 ? 1 : 0)}
+                {gold && skinGlitter()}
+              </g>
+            </pattern>
+          )}
           <linearGradient id={`${uid}-ear`} x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0.6" stopColor={YELLOW_TOP} />
-            <stop offset="0.61" stopColor="#ff8a3d" />
+            <stop offset="0.6" stopColor={skin.stops[0]} />
+            <stop offset="0.61" stopColor={skin.tip} />
           </linearGradient>
           <radialGradient id={`${uid}-glow`}>
             <stop offset="0" stopColor="#fff2a8" stopOpacity="0.95" />
@@ -476,7 +504,7 @@ export function Blitzi(props: BlitziProps) {
           <Blob shapes={torso} fill={`url(#${uid}-body)`} />
 
           {/* Bauch */}
-          <ellipse cx="0" cy={patch.cy} rx={patch.rx} ry={patch.ry} fill={CREAM} />
+          <ellipse cx="0" cy={patch.cy} rx={patch.rx} ry={patch.ry} fill={skin.cream} />
           {detail.abs > 0 && (
             <g opacity={detail.abs === 1 ? 0.55 : 1}>
               {Array.from({ length: absRows }, (_, r) =>
@@ -488,8 +516,8 @@ export function Blitzi(props: BlitziProps) {
                     width={absBlock.w}
                     height={absBlock.h}
                     rx={Math.min(4, absBlock.h / 3)}
-                    fill={detail.abs >= 3 ? "#ffd977" : detail.abs >= 2 ? "#ffe9a8" : "none"}
-                    stroke={MUSCLE}
+                    fill={detail.abs >= 3 ? skin.abs[0] : detail.abs >= 2 ? skin.abs[1] : "none"}
+                    stroke={skin.muscle}
                     strokeWidth={absStroke}
                   />
                 )),
@@ -497,7 +525,7 @@ export function Blitzi(props: BlitziProps) {
             </g>
           )}
           {detail.abs >= 5 && (
-            <g stroke={MUSCLE} strokeWidth="2.2" strokeLinecap="round" fill="none">
+            <g stroke={skin.muscle} strokeWidth="2.2" strokeLinecap="round" fill="none">
               {[-1, 1].map((s) =>
                 [0, 1, 2].map((i) => (
                   <path key={`${s}${i}`} d={`M${s * (patch.rx + 3)} ${patch.cy - patch.ry * 0.55 + i * 9} q${s * 6} -2 ${s * 10} -7`} />
@@ -508,7 +536,7 @@ export function Blitzi(props: BlitziProps) {
 
           {/* Brust */}
           {detail.pecs > 0 && (
-            <g stroke={MUSCLE} strokeWidth={detail.pecs >= 2 ? 2.8 : 2.2} fill="none" strokeLinecap="round">
+            <g stroke={skin.muscle} strokeWidth={detail.pecs >= 2 ? 2.8 : 2.2} fill="none" strokeLinecap="round">
               <path d={`M0 ${chest.cy - chest.ry * 0.55} V${chest.cy + chest.ry * 0.45}`} />
               <path d={`M-2 ${chest.cy + chest.ry * 0.45} q${-chest.rx * 0.45} ${chest.ry * 0.25} ${-chest.rx * 0.82} ${-chest.ry * 0.3}`} />
               <path d={`M2 ${chest.cy + chest.ry * 0.45} q${chest.rx * 0.45} ${chest.ry * 0.25} ${chest.rx * 0.82} ${-chest.ry * 0.3}`} />
@@ -525,14 +553,14 @@ export function Blitzi(props: BlitziProps) {
             </g>
           )}
           {detail.lats && (
-            <g stroke={MUSCLE} strokeWidth="2.4" fill="none" strokeLinecap="round">
+            <g stroke={skin.muscle} strokeWidth="2.4" fill="none" strokeLinecap="round">
               {[-1, 1].map((s) => (
                 <path key={s} d={`M${s * (sh.x - sh.r * 0.2)} ${sh.y + sh.r * 1.1} Q${s * (sh.x - 4)} ${belly.cy - 30} ${s * (belly.rx + 2)} ${belly.cy - belly.ry * 0.2}`} />
               ))}
             </g>
           )}
           {detail.veins >= 2 && (
-            <g stroke={VEIN} strokeWidth="1.8" fill="none" strokeLinecap="round" opacity="0.85">
+            <g stroke={skin.vein} strokeWidth="1.8" fill="none" strokeLinecap="round" opacity="0.85">
               <path d={vein(-chest.rx * 0.55, chest.cy - chest.ry * 0.2, chest.rx * 0.3, -chest.ry * 0.35, 2)} />
               {detail.veins >= 4 && <path d={vein(chest.rx * 0.5, chest.cy - chest.ry * 0.3, -chest.rx * 0.25, -chest.ry * 0.3, 2)} />}
               {detail.veins >= 4 && <path d={vein(-traps.rx * 0.55, head.cy + head.ry * 0.85, traps.rx * 0.25, traps.ry * 0.5, 1.6)} />}
@@ -565,16 +593,16 @@ export function Blitzi(props: BlitziProps) {
             <g opacity={fat}>
               {[-1, 1].map((s) => (
                 <g key={s}>
-                  <ellipse cx={s * foot.x} cy={foot.y + 2} rx={foot.rx * 0.62} ry={foot.ry * 0.6} fill={CREAM} />
+                  <ellipse cx={s * foot.x} cy={foot.y + 2} rx={foot.rx * 0.62} ry={foot.ry * 0.6} fill={skin.cream} />
                   {[-1, 0, 1].map((i) => (
-                    <circle key={i} cx={s * foot.x + i * foot.rx * 0.42} cy={foot.y - foot.ry * 0.62} r="2.6" fill={CREAM} />
+                    <circle key={i} cx={s * foot.x + i * foot.rx * 0.42} cy={foot.y - foot.ry * 0.62} r="2.6" fill={skin.cream} />
                   ))}
                 </g>
               ))}
             </g>
           )}
           {detail.quads > 0 && (
-            <g stroke={MUSCLE} strokeWidth="2.2" fill="none" strokeLinecap="round">
+            <g stroke={skin.muscle} strokeWidth="2.2" fill="none" strokeLinecap="round">
               {[-1, 1].map((s) => (
                 <g key={s}>
                   <path d={`M${s * (thigh.x - thigh.rx * 0.2)} ${thigh.y - thigh.ry * 0.9} Q${s * (thigh.x - thigh.rx * 0.75)} ${thigh.y} ${s * (thigh.x - thigh.rx * 0.15)} ${thigh.y + thigh.ry * 0.85}`} />
@@ -582,7 +610,7 @@ export function Blitzi(props: BlitziProps) {
                     <path d={`M${s * (thigh.x + thigh.rx * 0.15)} ${thigh.y - thigh.ry * 0.9} Q${s * (thigh.x + thigh.rx * 0.75)} ${thigh.y - thigh.ry * 0.1} ${s * (thigh.x + thigh.rx * 0.3)} ${thigh.y + thigh.ry * 0.8}`} />
                   )}
                   {detail.veins >= 3 && (
-                    <path stroke={VEIN} strokeWidth="1.8" opacity="0.85" d={vein(s * (thigh.x - thigh.rx * 0.2), thigh.y - thigh.ry * 0.7, s * thigh.rx * 0.4, thigh.ry * 1.1, 2)} />
+                    <path stroke={skin.vein} strokeWidth="1.8" opacity="0.85" d={vein(s * (thigh.x - thigh.rx * 0.2), thigh.y - thigh.ry * 0.7, s * thigh.rx * 0.4, thigh.ry * 1.1, 2)} />
                   )}
                 </g>
               ))}
@@ -655,7 +683,7 @@ export function Blitzi(props: BlitziProps) {
               {arm.biceps > 8 && (
                 <path
                   d={`M${p.bx - p.side * arm.biceps * 0.2 - p.nx * arm.biceps * 0.5} ${p.by - p.ny * arm.biceps * 0.5} q${-p.nx * 3} ${-p.ny * 3 + 6} ${p.side * arm.biceps * 0.5} ${arm.biceps * 0.15}`}
-                  stroke={MUSCLE}
+                  stroke={skin.muscle}
                   strokeWidth="2"
                   fill="none"
                   strokeLinecap="round"
@@ -663,7 +691,7 @@ export function Blitzi(props: BlitziProps) {
                 />
               )}
               {veinsFor(p)?.map((d, j) => (
-                <path key={j} d={d} stroke={VEIN} strokeWidth={detail.veins >= 3 ? 2.6 : 2} fill="none" strokeLinecap="round" opacity="0.9" />
+                <path key={j} d={d} stroke={skin.vein} strokeWidth={detail.veins >= 3 ? 2.6 : 2} fill="none" strokeLinecap="round" opacity="0.9" />
               ))}
             </g>
           ))}

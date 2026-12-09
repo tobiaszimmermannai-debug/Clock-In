@@ -1,22 +1,24 @@
-// Blitzis Items: 100 Stück, je Prestige (Stufe 30 erreicht) wählt man eines – es bleibt für immer.
+// Blitzis Items: 138 Stück (inkl. 20 Frisuren und 17 Blitzi-Farben), je Prestige (Stufe 30 erreicht) wählt man eines – es bleibt für immer.
 // Jedes Item ist eine eigene SVG-Zeichnung (keine Emojis am Körper) und sitzt an Ankerpunkten, die Blitzi je Stufe
 // neu berechnet (Kopf, Augen, Hände, Arme, Rumpf, Beine, Füße). Die Items entwickeln sich mit:
 // Stufe 1–7 einfach, ab 8 mit mehr Details, ab 20 größer/edler, Stufe 30 in Gold-Edition.
 // Pro Platz (Kopf, Augen, Oberteil, Hand …) trägt Blitzi immer nur ein Item – das zuletzt gewählte gewinnt.
 import type { ReactNode } from "react";
 
-export type ItemCat = "pet" | "glasses" | "hat" | "tattoo" | "prop" | "outfit" | "shoes" | "effect" | "face";
+export type ItemCat = "pet" | "glasses" | "hat" | "hair" | "tattoo" | "prop" | "outfit" | "shoes" | "effect" | "face" | "color";
 
 export const ITEM_CATS: { id: ItemCat; label: string }[] = [
   { id: "pet", label: "Haustiere" },
   { id: "glasses", label: "Brillen" },
   { id: "hat", label: "Kopfbedeckung" },
+  { id: "hair", label: "Frisuren" },
   { id: "tattoo", label: "Tattoos" },
   { id: "prop", label: "Props" },
   { id: "outfit", label: "Kleidung & Accessoires" },
   { id: "shoes", label: "Schuhe" },
   { id: "effect", label: "Effekte" },
   { id: "face", label: "Gesicht & Extras" },
+  { id: "color", label: "Blitzi-Farben" },
 ];
 
 /** Ankerpunkte, die Blitzi je Stufe liefert (Koordinaten im Blitzi-SVG, Boden bei y = 0) */
@@ -45,13 +47,15 @@ export type Anchors = {
 
 type Layer = "back" | "body" | "legs" | "front";
 type Layers = Partial<Record<Layer, ReactNode>>;
-type Ctx = { a: Anchors; t: 0 | 1 | 2 | 3; k: string; n: number };
+/** n = Nummer im Platz, m = Anzahl im Platz */
+type Ctx = { a: Anchors; t: 0 | 1 | 2 | 3; k: string; n: number; m: number };
 
 /** Plätze am Körper – je Platz höchstens so viele Items gleichzeitig (Reihenfolge = Zeichenreihenfolge) */
 const SLOTS = {
+  color: 1,
   aura: 1,
   back: 1,
-  pet: 2,
+  pet: Infinity,
   chestTattoo: 1,
   tattoo: 2,
   top: 1,
@@ -59,6 +63,7 @@ const SLOTS = {
   belt: 1,
   neck: 1,
   wrist: 1,
+  hair: 1,
   beard: 1,
   stache: 1,
   cheek: 1,
@@ -82,6 +87,10 @@ export type Item = {
   slot: Slot;
   /** ersetzt Blitzis schwarze Kappe */
   hat?: boolean;
+  /** eigenes Bild in der Auswahl (statt Blitzi mit Item) */
+  icon?: ReactNode;
+  /** Blitzi-Farbe */
+  skin?: Skin;
   render: (c: Ctx) => Layers;
 };
 
@@ -473,30 +482,265 @@ function armTattoo(c: Ctx, art: (s: number, t: Ctx["t"]) => ReactNode): Layers {
 // ---------------------------------------------------------------------------------------------
 // Haustiere (neben Blitzi am Boden, wachsen mit)
 // ---------------------------------------------------------------------------------------------
-const petPos = (c: Ctx) => {
+/** Platz für ein Haustier: die ersten zwei sitzen links/rechts neben Blitzi, alle weiteren in einer Reihe davor
+ *  (je mehr Tiere, desto kleiner). Größe wächst mit der Stufe. */
+const petPos = (c: Ctx, scale = 1, w = 14) => {
   const a = c.a;
-  const x = c.n === 0 ? -Math.min(126, a.bellyRx + 34) : Math.min(126, a.bellyRx + 50);
-  return { x, size: 34 + c.t * 5 };
+  const base = 34 + c.t * 5;
+  if (c.n < 2) {
+    // neben Körper, Oberschenkeln und Füßen – mit Abstand je nach Breite des Tiers
+    const half = (w + 4) * (base / 34) * scale;
+    const ext = Math.max(a.bellyRx, a.thigh.x + a.thigh.rx, Math.abs(a.feet[0].x) + a.feet[0].rx);
+    const x = Math.min(ext + half + 2, 142 - half) * (c.n === 0 ? -1 : 1);
+    return { x, y: 0, size: base, flip: x < 0 ? 1 : -1 };
+  }
+  const k = Math.max(1, c.m - 2);
+  const i = c.n - 2;
+  const span = Math.min(230, 60 + k * 38);
+  const x = k === 1 ? 0 : -span / 2 + (span * i) / (k - 1);
+  const size = Math.max(16, Math.min(base * 0.7, (span / k) * 1.15));
+  return { x, y: 9, size, flip: x <= 0 ? 1 : -1 };
 };
-const pet =
-  (glyph: string, scale = 1, faceLeft = true): Item["render"] =>
+
+/** Halsband: ab Stufe 8 rot, ab 20 mit Marke, Stufe 30 in Gold */
+const collar = (t: Ctx["t"], x: number, y: number, h: number, rot = 0): ReactNode =>
+  t === 0 ? null : (
+    <g transform={`translate(${x} ${y}) rotate(${rot})`}>
+      <rect x="-1.6" y={-h / 2} width="3.2" height={h} rx="1.5" fill={t === 3 ? GOLD : "#e53935"} stroke={O} strokeWidth="1" />
+      {t >= 2 && <circle cx="1.8" cy={h / 2 - 0.5} r="1.7" fill={t === 3 ? GOLD_L : GOLD} stroke={O} strokeWidth="0.8" />}
+    </g>
+  );
+
+/** Haustier zeichnen: Grafik in eigenen Koordinaten (schaut nach rechts, Boden bei y = 0, ca. 34 hoch) */
+const petItem =
+  (draw: (t: Ctx["t"]) => ReactNode, anim: string, scale = 1, w = 14): Item["render"] =>
   (c) => {
-    const { x, size } = petPos(c);
-    const s = size * scale;
-    // Tiere schauen zu Blitzi
-    const flip = (c.n === 0) === faceLeft;
+    const p = petPos(c, scale, w);
+    const s = (p.size / 34) * scale;
     return {
       front: (
         <g>
-          <ellipse cx={x} cy={1} rx={s * 0.42} ry="3.5" fill="#000" opacity="0.1" />
-          <text x={x} y={-s * 0.42} fontSize={s} textAnchor="middle" dominantBaseline="central" transform={flip ? `translate(${2 * x} 0) scale(-1 1)` : undefined} style={{ userSelect: "none" }}>
-            {glyph}
-          </text>
-          {c.t === 3 && star(x + s * 0.3, -s * 0.95, 4.5, GOLD, GOLD_D, 0.8)}
+          <ellipse cx={p.x} cy={p.y + 1} rx={w * s} ry={2.5 + s} fill="#000" opacity="0.1" />
+          <g transform={`translate(${p.x} ${p.y}) scale(${s * p.flip} ${s})`}>
+            <g className={`bp ${anim}`} style={{ ["--bpd" as string]: `${-c.n * 0.37}s` }}>
+              <g stroke={O} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
+                {draw(c.t)}
+              </g>
+            </g>
+          </g>
+          {c.t === 3 && star(p.x, p.y - 38 * s, 3.5 + s, GOLD, GOLD_D, 0.8)}
         </g>
       ),
     };
   };
+
+// ---------------------------------------------------------------------------------------------
+// Frisuren: gezeichnet in Kopf-Einheiten (Kopfmitte = 0, Kopfrand = ±1), dadurch wachsen sie mit jeder Stufe mit.
+// Ab Stufe 8 Glanzsträhne, ab 20 farbige Strähne, Stufe 30 mit goldener Haarspange und Glitzer.
+// ---------------------------------------------------------------------------------------------
+/** Pfad mit gleich dicker Kontur trotz Skalierung */
+const P = (d: string, fill: string, stroke: string = O, sw = 2.4, extra: Record<string, unknown> = {}) => (
+  <path d={d} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" {...extra} />
+);
+/** Haarkappe über dem Kopf bis zur Höhe h; edge zeichnet den Haaransatz von rechts nach links zurück */
+const skullD = (h: number, R = 1.06, edge?: (x: number) => string) => {
+  const x = R * Math.sqrt(Math.max(0, 1 - (h / R) ** 2));
+  return `M${-x} ${h} A${R} ${R} 0 0 1 ${x} ${h} ${edge ? edge(x) : "Z"}`;
+};
+/** Zackiger Pony von rechts nach links */
+const zig = (n: number, h: number, depth: number) => (x: number) => {
+  let d = "";
+  for (let i = 1; i <= n; i++) {
+    const xi = x - (2 * x * i) / n;
+    const xm = x - (2 * x * (i - 0.5)) / n;
+    d += ` L${xm.toFixed(3)} ${(h + depth).toFixed(3)} L${xi.toFixed(3)} ${h}`;
+  }
+  return d + "Z";
+};
+/** Gerundeter Haaransatz mit Scheitel bei px */
+const part = (h: number, px: number, py: number) => (x: number) => ` Q${(x + px) / 2} ${h - 0.05} ${px} ${py} Q${(-x + px) / 2} ${h - 0.05} ${-x} ${h}Z`;
+/** Seil (Dreads, Zöpfe): Kontur + Farbe */
+const rope = (d: string, color: string, w: number) => (
+  <>
+    {P(d, "none", O, w + 2.6)}
+    {P(d, "none", color, w)}
+  </>
+);
+const shade = (hex: string, f: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) => Math.round(Math.min(255, Math.max(0, f > 0 ? v + (255 - v) * f : v * (1 + f))));
+  return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+};
+
+type HairDraw = { back?: ReactNode; front: ReactNode };
+const hairItem =
+  (color: string, streak: string, draw: (c: string, t: Ctx["t"]) => HairDraw, opts: { shine?: boolean; mid?: boolean } = {}): Item["render"] =>
+  ({ a, t }) => {
+    const g = (n: ReactNode) => <g transform={`translate(0 ${a.head.cy}) scale(${a.head.rx} ${a.head.ry})`}>{n}</g>;
+    const h = draw(color, t);
+    const top = a.head.cy - a.head.ry;
+    // „mid“: Haare am Kopf (Afro, Bob, Zöpfe …) liegen vor dem Rumpf, aber hinter dem Kopf – sonst verdecken
+    // die breiten Schultern der späten Stufen sie
+    return {
+      [opts.mid ? "legs" : "back"]: h.back ? g(h.back) : undefined,
+      front: (
+        <g>
+          {g(
+            <>
+              {h.front}
+              {opts.shine !== false && t >= 1 && P("M-0.62 -0.66 Q-0.42 -0.95 -0.05 -1.02", "none", "#fff", 2.2, { opacity: 0.45 })}
+              {opts.shine !== false && t >= 2 && P("M0.12 -1.0 Q0.45 -0.9 0.6 -0.62", "none", streak, 3)}
+            </>,
+          )}
+          {t === 3 && (
+            <>
+              {star(a.head.rx * 0.72, a.head.cy - a.head.ry * 0.72, 4.2, GOLD, GOLD_D, 0.9)}
+              {sparkle(-a.head.rx * 0.95, top + 2, 3.2, GOLD_L)}
+              {sparkle(a.head.rx * 1.05, top + 10, 2.4, GOLD_L)}
+            </>
+          )}
+        </g>
+      ),
+    };
+  };
+const H = (id: string, name: string, color: string, streak: string, draw: (c: string, t: Ctx["t"]) => HairDraw, opts?: { shine?: boolean; mid?: boolean }): Item => ({
+  id: `hair-${id}`,
+  name,
+  cat: "hair",
+  slot: "hair",
+  hat: true,
+  render: hairItem(color, streak, draw, { mid: MID_HAIR.has(id), ...opts }),
+});
+const MID_HAIR = new Set(["afro", "ponytail", "braids", "bob", "mullet"]);
+
+// ---------------------------------------------------------------------------------------------
+// Blitzi-Farben: statt eines Items kann man sich eine neue Fellfarbe holen. Muster liegen über dem ganzen Körper
+// (Kopf, Arme, Beine) und wachsen mit; auf Stufe 30 glitzert jede Farbe zusätzlich.
+// ---------------------------------------------------------------------------------------------
+export type Skin = {
+  /** Farbverlauf von oben nach unten (oder diagonal) */
+  stops: string[];
+  diag?: boolean;
+  cream: string;
+  muscle: string;
+  vein: string;
+  /** Ohrspitzen */
+  tip: string;
+  /** Bauchmuskel-Füllung (Stufe 2 / 3) */
+  abs: [string, string];
+  /** Muster in Körper-Koordinaten (Boden y = 0, Kopf oben bei ca. -270) */
+  spots?: (t: Ctx["t"]) => ReactNode;
+};
+/** Fester Zufall, damit das Muster immer gleich aussieht */
+const rng = (seed: number) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+};
+const scatter = (seed: number, n: number, draw: (x: number, y: number, r: () => number, i: number) => ReactNode) => {
+  const r = rng(seed);
+  return Array.from({ length: n }, (_, i) => draw(-150 + r() * 300, -280 + r() * 290, r, i));
+};
+const blobD = (x: number, y: number, s: number, r: () => number) => {
+  const pts = Array.from({ length: 7 }, (_, i) => {
+    const ang = (i / 7) * Math.PI * 2;
+    const rad = s * (0.7 + r() * 0.5);
+    return [x + Math.cos(ang) * rad, y + Math.sin(ang) * rad * 0.8];
+  });
+  const m = (p: number[], q: number[]) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  const start = m(pts[6], pts[0]);
+  let d = `M${start[0].toFixed(1)} ${start[1].toFixed(1)}`;
+  pts.forEach((p, i) => {
+    const e = m(p, pts[(i + 1) % 7]);
+    d += ` Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${e[0].toFixed(1)} ${e[1].toFixed(1)}`;
+  });
+  return d + "Z";
+};
+/** Glitzer auf Stufe 30 */
+export const skinGlitter = () => (
+  <g fill="#fff">
+    {scatter(99, 60, (x, y, r, i) => (
+      <path key={i} d={`M${x} ${y - 2.6} L${x + 0.8} ${y - 0.8} L${x + 2.6} ${y} L${x + 0.8} ${y + 0.8} L${x} ${y + 2.6} L${x - 0.8} ${y + 0.8} L${x - 2.6} ${y} L${x - 0.8} ${y - 0.8}Z`} opacity={0.5 + r() * 0.5} />
+    ))}
+  </g>
+);
+
+const C = (id: string, name: string, skin: Skin): Item => ({ id: `color-${id}`, name, cat: "color", slot: "color", skin, render: () => ({}) });
+const dark = "rgba(58,41,20,0.4)";
+
+const COLORS: Item[] = [
+  C("bubblegum", "Bubblegum-Pink", { stops: ["#ffc2e6", "#ff5cb8"], cream: "#ffe6f5", muscle: "#d63c94", vein: "#b02473", tip: "#8b5cf6", abs: ["#ff9fd4", "#ffc9e8"] }),
+  C("mintchoc", "Minz-Schoko", {
+    stops: ["#cffff0", "#4fdcac"], cream: "#f0fff9", muscle: "#22a57a", vein: "#178462", tip: "#5b3a22", abs: ["#9cf0d2", "#c4f7e4"],
+    spots: () => <g fill="#5b3a22">{scatter(7, 150, (x, y, r, i) => <path key={i} d={`M${x} ${y} l${3 + r() * 3} ${-2 - r() * 3} l${2 + r() * 3} ${3 + r() * 2} z`} />)}</g>,
+  }),
+  C("ice", "Eisblau", {
+    stops: ["#d7f0ff", "#4aa3ff"], cream: "#f0f9ff", muscle: "#2f7fd6", vein: "#1f5fae", tip: "#ffffff", abs: ["#9fd0ff", "#c6e5ff"],
+    spots: (t) => <g fill="none" stroke="#fff" strokeWidth="1.2" opacity="0.7">{scatter(11, 14 + t * 6, (x, y, _r, i) => <path key={i} d={`M${x - 4} ${y} h8 M${x} ${y - 4} v8 M${x - 3} ${y - 3} l6 6 M${x + 3} ${y - 3} l-6 6`} />)}</g>,
+  }),
+  C("grape", "Traube", { stops: ["#dcb8ff", "#8a3ff0"], cream: "#f2e6ff", muscle: "#6a26c4", vein: "#551ca3", tip: "#ffd84a", abs: ["#b98af7", "#d6bcfb"] }),
+  C("neon", "Neon-Grün", { stops: ["#f2ff8a", "#6dff2b"], cream: "#fbffd6", muscle: "#3fae00", vein: "#2f8a00", tip: "#ff2bd6", abs: ["#b8ff6a", "#dcff9e"] }),
+  C("lava", "Lava", {
+    stops: ["#ffd34d", "#ff6a1f", "#b3120a"], cream: "#ffe08a", muscle: "#8a0f08", vein: "#ffd23f", tip: "#2b1a14", abs: ["#ff8a3d", "#ffb24d"],
+    spots: (t) => <g fill="none" stroke="#ffe066" strokeWidth={1.4 + t * 0.3} opacity="0.8">{scatter(13, 16, (x, y, r, i) => <path key={i} d={`M${x} ${y} l${6 + r() * 6} ${3 - r() * 6} l${5 + r() * 5} ${4 - r() * 8}`} />)}</g>,
+  }),
+  C("pickle", "Gewürzgurke", {
+    stops: ["#c3e27a", "#5f9a24"], cream: "#e2f3b5", muscle: "#4a7a18", vein: "#3c6514", tip: "#2f5410", abs: ["#9cc94e", "#b9dc72"],
+    spots: () => <g>{scatter(17, 80, (x, y, _r, i) => <g key={i}><circle cx={x} cy={y} r="2.2" fill="#4a7a18" /><circle cx={x - 0.6} cy={y - 0.6} r="0.8" fill="#e2f3b5" /></g>)}</g>,
+  }),
+  C("strawberry", "Erdbeere", {
+    stops: ["#ff7b7b", "#d61f3c"], cream: "#ffd0d6", muscle: "#a0122a", vein: "#7d0d20", tip: "#3fa34d", abs: ["#ff5a6e", "#ff8a98"],
+    spots: () => <g fill="#ffe066" stroke="#c99a00" strokeWidth="0.5">{scatter(19, 90, (x, y, _r, i) => <ellipse key={i} cx={x} cy={y} rx="1.4" ry="2.2" />)}</g>,
+  }),
+  C("cow", "Kuh-Muster", {
+    stops: ["#ffffff", "#e9e6df"], cream: "#ffffff", muscle: "#b5afa2", vein: "#9a948a", tip: "#ff9fb2", abs: ["#f1eee8", "#f7f5f1"],
+    spots: () => <g fill="#2a2a2a">{scatter(23, 90, (x, y, r, i) => <path key={i} d={blobD(x, y, 6 + r() * 8, r)} />)}</g>,
+  }),
+  C("leopard", "Leopard", {
+    stops: ["#f8cd78", "#d9932f"], cream: "#fff1d6", muscle: "#a8661c", vein: "#8a5316", tip: "#2b1a10", abs: ["#efb35a", "#f6c97f"],
+    spots: () => (
+      <g>
+        {scatter(29, 75, (x, y, r, i) => (
+          <g key={i}>
+            <path d={blobD(x, y, 4 + r() * 2, r)} fill="#b8741f" />
+            <path d={`M${x - 6} ${y + 1} q1 -6 6 -6 M${x + 5} ${y - 3} q2 4 -1 7`} fill="none" stroke="#2b1a10" strokeWidth="2.2" strokeLinecap="round" />
+          </g>
+        ))}
+      </g>
+    ),
+  }),
+  C("tiger", "Tiger", {
+    stops: ["#ffb347", "#e8730c"], cream: "#fff3e0", muscle: "#a84f05", vein: "#8a3f04", tip: "#1a1a1a", abs: ["#ffa53a", "#ffc070"],
+    spots: () => (
+      <g fill="#1f1a17">
+        {Array.from({ length: 16 }, (_, i) => {
+          const y = -270 + i * 18;
+          return [-1, 1].map((s) => <path key={`${i}${s}`} d={`M${s * 150} ${y} Q${s * 90} ${y + 4} ${s * (40 + (i % 3) * 14)} ${y + 6} Q${s * 95} ${y + 9} ${s * 150} ${y + 8}Z`} />);
+        })}
+      </g>
+    ),
+  }),
+  C("camo", "Camouflage", {
+    stops: ["#8f9f5e", "#6b7a3f"], cream: "#c2b280", muscle: "#3e4a1c", vein: "#2f3815", tip: "#4b5320", abs: ["#7d8c4c", "#93a35f"],
+    spots: () => (
+      <g>
+        {scatter(31, 40, (x, y, r, i) => <path key={i} d={blobD(x, y, 10 + r() * 8, r)} fill={i % 2 ? "#4b5320" : "#c2b280"} />)}
+      </g>
+    ),
+  }),
+  C("galaxy", "Galaxie", {
+    stops: ["#5a3bb5", "#1b1150"], cream: "#7a5fd6", muscle: "#a996ff", vein: "#d3b4ff", tip: "#ff6ad5", abs: ["#4a2fa0", "#5f44b8"],
+    spots: (t) => (
+      <g>
+        {scatter(37, 4, (x, y, r, i) => <ellipse key={`n${i}`} cx={x} cy={y} rx={30 + r() * 20} ry={14 + r() * 8} fill={i % 2 ? "#ff6ad5" : "#4fd1ff"} opacity="0.25" />)}
+        {scatter(41, 70 + t * 20, (x, y, r, i) => <circle key={i} cx={x} cy={y} r={0.6 + r() * 1.3} fill="#fff" opacity={0.6 + r() * 0.4} />)}
+      </g>
+    ),
+  }),
+  C("rainbow", "Regenbogen", { stops: ["#ff5a5a", "#ffa53a", "#ffe14d", "#5ad16b", "#4aa3ff", "#a86bff"], cream: "#ffffffcc", muscle: dark, vein: dark, tip: "#ffffff", abs: ["#ffffff33", "#ffffff55"] }),
+  C("holo", "Hologramm", { stops: ["#ffb3f0", "#b3f0ff", "#fff7b3", "#c8b3ff"], diag: true, cream: "#ffffff", muscle: "#9a7bd6", vein: "#7a5bc6", tip: "#5ee7ff", abs: ["#ffffff55", "#ffffff88"] }),
+  C("chrome", "Chrom", { stops: ["#f5f7fa", "#aab3c0", "#ffffff", "#7f8999"], diag: true, cream: "#ffffff", muscle: "#5b6575", vein: "#454e5c", tip: "#2f3640", abs: ["#d5dbe3", "#e8ecf1"] }),
+  C("shadow", "Schattenblitz", { stops: ["#4a4a58", "#15151c"], cream: "#33333f", muscle: "#7a7a90", vein: "#9a9ab2", tip: "#ffe14d", abs: ["#3c3c4a", "#4a4a5a"] }),
+];
 
 // ---------------------------------------------------------------------------------------------
 // Katalog
@@ -504,69 +748,275 @@ const pet =
 const I = (id: string, name: string, cat: ItemCat, slot: Slot, render: Item["render"], hat = false): Item => ({ id, name, cat, slot, render, hat });
 
 export const ITEMS: Item[] = [
-  // ------------------------------------------------------------- Haustiere (15)
-  I("pet-dog", "Hund", "pet", "pet", pet("🐕", 1.1)),
-  I("pet-cat", "Katze", "pet", "pet", pet("🐈", 1)),
-  I("pet-fish", "Fisch im Glas", "pet", "pet", (c) => {
-    const { x, size } = petPos(c);
-    const r = size * 0.5;
-    const cy = -r - 1;
-    return {
-      front: (
-        <g>
-          <ellipse cx={x} cy={1} rx={r * 0.8} ry="3.5" fill="#000" opacity="0.1" />
-          <path d={`M${x - r * 0.55} ${cy - r * 0.82} A${r} ${r} 0 1 0 ${x + r * 0.55} ${cy - r * 0.82}`} fill="#cfeeff" fillOpacity="0.55" stroke="#7fb6d6" strokeWidth="2" />
-          <path d={`M${x - r * 0.9} ${cy - r * 0.15} Q${x} ${cy - r * 0.32} ${x + r * 0.9} ${cy - r * 0.15} A${r} ${r} 0 0 1 ${x - r * 0.9} ${cy - r * 0.15}Z`} fill="#5ab3e8" opacity="0.5" />
-          <ellipse cx={x} cy={cy - r * 0.82} rx={r * 0.58} ry={r * 0.12} fill="none" stroke="#7fb6d6" strokeWidth="2" />
-          <path d={`M${x + r * 0.5} ${cy + r * 0.85} q-3 -6 -1 -10 M${x - r * 0.4} ${cy + r * 0.85} q2 -5 0 -8`} stroke="#3f9e4a" strokeWidth="2" fill="none" strokeLinecap="round" />
-          <g transform={`translate(${x} ${cy + r * 0.2}) scale(${(r / 22) * (c.n === 0 ? -1 : 1)} ${r / 22})`}>
-            <path d="M-10 0 C-6 -8 6 -8 9 0 C6 8 -6 8 -10 0Z" fill="#ff8a3d" stroke={O} strokeWidth="1.4" />
-            <path d="M-9 0 L-17 -6 L-15 0 L-17 6Z" fill="#ff6a1d" stroke={O} strokeWidth="1.4" strokeLinejoin="round" />
-            <path d="M-2 -6 v12" stroke="#fff" strokeWidth="2" />
-            <circle cx="4" cy="-1.5" r="1.6" fill={O} />
-          </g>
-          <circle cx={x + r * 0.35} cy={cy - r * 0.4} r="2" fill="none" stroke="#fff" strokeWidth="1" />
-          <circle cx={x + r * 0.45} cy={cy - r * 0.62} r="1.3" fill="none" stroke="#fff" strokeWidth="1" />
-          <path d={`M${x - r * 0.65} ${cy - r * 0.3} q-3 6 0 12`} stroke="#fff" strokeWidth="2" fill="none" opacity="0.7" strokeLinecap="round" />
+  // ------------------------------------------------------------- Haustiere (15) – gezeichnet, mit Animation, beliebig viele
+  I("pet-dog", "Hund", "pet", "pet", petItem((t) => (
+    <>
+      <g className="bp-wag"><path d="M-12 -15 Q-20 -19 -18 -29 Q-15 -21 -10 -18Z" fill="#c98b4a" /></g>
+      <rect x="-11" y="-11" width="4" height="11" rx="2" fill="#b07636" />
+      <rect x="6" y="-11" width="4" height="11" rx="2" fill="#b07636" />
+      <ellipse cx="-1" cy="-14" rx="13" ry="7.5" fill="#c98b4a" />
+      <path d="M-8 -20 q5 -3 9 0 q-2 4 -9 0z" fill="#8a5a2b" stroke="none" />
+      <rect x="-6" y="-11" width="4" height="11" rx="2" fill="#c98b4a" />
+      <rect x="10" y="-11" width="4" height="11" rx="2" fill="#c98b4a" />
+      <ellipse cx="8" cy="-12" rx="4" ry="4.5" fill="#fff3e0" stroke="none" />
+      <g className="bp-head">
+        <circle cx="11" cy="-23" r="7.5" fill="#c98b4a" />
+        <ellipse cx="17" cy="-20" rx="4.8" ry="3.4" fill="#fff3e0" />
+        <ellipse cx="21.3" cy="-21.3" rx="1.7" ry="1.3" fill={O} />
+        <path d="M17.5 -17.6 q1.2 3.2 2.8 0" fill="#ff7b8a" strokeWidth="1" />
+        <g className="bp-blink"><circle cx="13.5" cy="-25" r="1.4" fill={O} stroke="none" /></g>
+        <g className="bp-ear"><path d="M7 -29 q-6 1 -5 9 q3 2 5 -2z" fill="#8a5a2b" /></g>
+      </g>
+      {collar(t, 6.5, -18, 8, 25)}
+    </>
+  ), "", 1.1)),
+  I("pet-cat", "Katze", "pet", "pet", petItem((t) => (
+    <>
+      <g className="bp-sway"><path d="M-7 -3 Q-20 -2 -19 -15 Q-18 -23 -13 -23 Q-16 -15 -13 -9 Q-11 -6 -6 -6Z" fill="#f4a259" /></g>
+      <ellipse cx="-1" cy="-10" rx="9.5" ry="10" fill="#f4a259" />
+      <path d="M-9 -14 q3 1.5 5 -1 M-9.5 -9 q3 1.5 5 -1 M-8 -4 q3 1 4 -1" fill="none" stroke="#c66d1e" />
+      <rect x="2" y="-9" width="3.6" height="9" rx="1.8" fill="#f4a259" />
+      <rect x="6" y="-9" width="3.6" height="9" rx="1.8" fill="#f4a259" />
+      <g className="bp-head">
+        <path d="M-1 -27 L-2 -37 L4 -31Z M7 -31 L12 -36.5 L11.5 -27Z" fill="#f4a259" />
+        <path d="M-0.6 -29 L-1.2 -34 L2 -31Z M8.5 -31 L11 -34 L10.6 -29Z" fill="#ffb3c1" stroke="none" />
+        <circle cx="5" cy="-25" r="7.6" fill="#f4a259" />
+        <path d="M3 -31 l1 2.4 l1 -2.4" fill="none" stroke="#c66d1e" />
+        <g className="bp-blink">
+          <ellipse cx="2.3" cy="-25.5" rx="1.2" ry="1.9" fill="#3a7d2c" />
+          <ellipse cx="8" cy="-25.5" rx="1.2" ry="1.9" fill="#3a7d2c" />
         </g>
-      ),
-    };
-  }),
-  I("pet-hamster", "Hamster", "pet", "pet", pet("🐹", 0.8, false)),
-  I("pet-rabbit", "Kaninchen", "pet", "pet", pet("🐇", 1)),
-  I("pet-parrot", "Papagei", "pet", "pet", pet("🦜", 1)),
-  I("pet-turtle", "Schildkröte", "pet", "pet", pet("🐢", 0.95)),
-  I("pet-frog", "Frosch", "pet", "pet", pet("🐸", 0.85, false)),
-  I("pet-snake", "Schlange", "pet", "pet", pet("🐍", 1)),
-  I("pet-gecko", "Gecko", "pet", "pet", pet("🦎", 0.95)),
-  I("pet-budgie", "Wellensittich", "pet", "pet", pet("🐦", 0.8)),
-  I("pet-axolotl", "Axolotl", "pet", "pet", (c) => {
-    const { x, size } = petPos(c);
-    const s = size / 34;
-    const flip = c.n === 0 ? 1 : -1;
-    return {
-      front: (
-        <g>
-          <ellipse cx={x} cy={1} rx={14 * s} ry="3.5" fill="#000" opacity="0.1" />
-          <g transform={`translate(${x} ${-9 * s}) scale(${s * flip} ${s})`} stroke={O} strokeWidth="1.6" strokeLinejoin="round">
-            <path d="M-6 2 C-14 2 -22 -2 -24 -8 C-18 -4 -12 -4 -8 -4Z" fill="#ffb3c7" />
-            <ellipse cx="0" cy="2" rx="11" ry="7" fill="#ffc4d4" />
-            <path d="M-6 8 l-2 4 M4 8 l2 4" strokeWidth="2.2" strokeLinecap="round" />
-            <path d="M3 -6 q-2 -8 -7 -9 q3 5 3 9z M15 -6 q0 -9 5 -12 q-1 6 -2 12z" fill="#ff7aa2" />
-            <ellipse cx="9" cy="-2" rx="9" ry="7.5" fill="#ffc4d4" />
-            <path d="M19 -9 q4 -3 6 0 M19 -5 q5 -1 6 2 M18 -1 q4 1 4 4" fill="none" stroke="#ff7aa2" strokeWidth="2.4" strokeLinecap="round" />
-            <circle cx="12" cy="-4" r="1.6" fill={O} stroke="none" />
-            <circle cx="6" cy="-4" r="1.6" fill={O} stroke="none" />
-            <path d="M7 1 q2 2 4 0" fill="none" strokeWidth="1.2" />
-          </g>
-          {c.t === 3 && star(x, -26 * s, 4.5, GOLD, GOLD_D, 0.8)}
+        <path d="M4.4 -22.6 h1.8 l-0.9 1.1z" fill="#ff7b8a" strokeWidth="0.8" />
+        <path d="M5.3 -21.5 q-1 1.4 -2.2 0.6 M5.3 -21.5 q1 1.4 2.2 0.6" fill="none" strokeWidth="1" />
+        <path d="M-1 -22 l-5 -1 M-1 -21 l-5 1 M11 -22 l5 -1 M11 -21 l5 1" stroke="#7a5a3a" strokeWidth="0.7" />
+      </g>
+      {collar(t, 5, -17.5, 9, 90)}
+    </>
+  ), "", 1)),
+  I("pet-fish", "Fisch im Glas", "pet", "pet", petItem((t) => (
+    <>
+      <path d="M-9.5 -33 A17 17 0 1 0 9.5 -33" fill="#cfeeff" fillOpacity="0.6" stroke="#7fb6d6" strokeWidth="2" />
+      <path d="M-15.3 -19.5 Q0 -22.5 15.3 -19.5 A17 17 0 0 1 -15.3 -19.5Z" fill="#5ab3e8" opacity="0.45" stroke="none" />
+      <ellipse cx="0" cy="-33" rx="10" ry="2" fill="none" stroke="#7fb6d6" strokeWidth="2" />
+      <g className="bp-weed"><path d="M8 -2 q-3 -6 -1 -10 q2 -4 0 -8 M-6 -2 q2 -5 0 -8" stroke="#3f9e4a" strokeWidth="2" fill="none" /></g>
+      <ellipse cx="0" cy="-2.5" rx="11" ry="2" fill="#e0c48a" stroke="none" />
+      <g className="bp-swim">
+        <path d="M-6 -15 C-3 -21 5 -21 7 -15 C5 -9 -3 -9 -6 -15Z" fill={t === 3 ? GOLD : "#ff8a3d"} strokeWidth="1.2" />
+        <path d="M-5.5 -15 L-11 -19 L-10 -15 L-11 -11Z" fill={t === 3 ? GOLD_D : "#ff6a1d"} strokeWidth="1.2" />
+        <path d="M-1 -19.5 v9" stroke="#fff" strokeWidth="1.6" />
+        <circle cx="3.6" cy="-16.2" r="1.2" fill={O} stroke="none" />
+      </g>
+      <g className="bp-bubble" fill="none" stroke="#fff" strokeWidth="1">
+        <circle cx="5" cy="-24" r="1.6" />
+        <circle cx="6.5" cy="-28" r="1" />
+      </g>
+      <path d="M-11 -22 q-3 6 0 12" stroke="#fff" strokeWidth="2" fill="none" opacity="0.7" />
+      {t >= 1 && <rect x="-9" y="-36" width="18" height="3" rx="1.5" fill={t === 3 ? GOLD : "#7fb6d6"} strokeWidth="1" />}
+    </>
+  ), "", 1, 12)),
+  I("pet-hamster", "Hamster", "pet", "pet", petItem((t) => (
+    <>
+      <circle cx="-2" cy="-17" r="3" fill="#e8b06a" />
+      <circle cx="5" cy="-17.6" r="3" fill="#e8b06a" />
+      <circle cx="5" cy="-17.6" r="1.4" fill="#ffb3c1" stroke="none" />
+      <ellipse cx="0" cy="-9" rx="12" ry="9.5" fill="#e8b06a" />
+      <ellipse cx="3.5" cy="-5.5" rx="7" ry="5" fill="#fff3e0" stroke="none" />
+      <g className="bp-blink"><circle cx="7" cy="-12" r="1.5" fill={O} stroke="none" /></g>
+      <circle cx="7.5" cy="-12.5" r="0.5" fill="#fff" stroke="none" />
+      <ellipse cx="8.4" cy="-8.4" rx="2.3" ry="1.4" fill="#ff9aa8" opacity="0.7" stroke="none" />
+      <circle cx="11.6" cy="-10.2" r="1" fill="#ff7b8a" strokeWidth="0.7" />
+      <g className="bp-chew">
+        <ellipse cx="9" cy="-5" rx="2" ry="3" fill="#5b5b5b" transform="rotate(25 9 -5)" strokeWidth="1" />
+        <path d="M8.6 -7 l0.8 3.8" stroke="#ddd" strokeWidth="0.7" />
+        <ellipse cx="7" cy="-3.5" rx="1.8" ry="1.3" fill="#f7c9a0" strokeWidth="1" />
+        <ellipse cx="11" cy="-3.5" rx="1.8" ry="1.3" fill="#f7c9a0" strokeWidth="1" />
+      </g>
+      <ellipse cx="-5" cy="-0.8" rx="3" ry="1.4" fill="#f7c9a0" strokeWidth="1" />
+      {collar(t, 1, -14, 7, 80)}
+    </>
+  ), "bp-breathe", 0.95, 11)),
+  I("pet-rabbit", "Kaninchen", "pet", "pet", petItem((t) => (
+    <>
+      <g className="bp-ear">
+        <ellipse cx="4" cy="-30" rx="2.8" ry="8.5" fill="#f1ede6" transform="rotate(-14 4 -30)" />
+        <ellipse cx="4" cy="-30" rx="1.2" ry="6" fill="#ffb3c1" stroke="none" transform="rotate(-14 4 -30)" />
+      </g>
+      <ellipse cx="9" cy="-29" rx="2.8" ry="8.5" fill="#e4ded3" transform="rotate(10 9 -29)" />
+      <circle cx="-11" cy="-10" r="3.6" fill="#fff" />
+      <ellipse cx="-1" cy="-9" rx="11" ry="9" fill="#f1ede6" />
+      <ellipse cx="-4" cy="-1.6" rx="6.5" ry="2.3" fill="#e4ded3" />
+      <circle cx="7" cy="-19" r="6.8" fill="#f1ede6" />
+      <g className="bp-blink"><circle cx="9.3" cy="-20.5" r="1.4" fill={O} stroke="none" /></g>
+      <g className="bp-sniff"><circle cx="13.4" cy="-18.4" r="1" fill="#ff7b8a" strokeWidth="0.8" /></g>
+      <path d="M12.5 -17 q-0.5 1.5 -2 1.2" fill="none" strokeWidth="0.9" />
+      <ellipse cx="7" cy="-1.6" rx="3" ry="1.8" fill="#f1ede6" />
+      {collar(t, 3, -13.5, 7, 75)}
+    </>
+  ), "bp-hop", 1)),
+  I("pet-parrot", "Papagei", "pet", "pet", petItem((t) => (
+    <>
+      <path d="M-3 -12 L-16 -1 L-12 0 L-1 -9Z" fill="#2b6cb0" />
+      <path d="M-4 -11 L-12 -3 L-10 -2.5 L-2 -9Z" fill="#e63b2e" stroke="none" />
+      <path d="M-1 -6 v6 M-1 0 l-2 0.5 M-1 0 l2 0.5 M3 -6 v6 M3 0 l-2 0.5 M3 0 l2 0.5" stroke="#6b6b6b" strokeWidth="1.4" />
+      <ellipse cx="1" cy="-15" rx="7" ry="10" fill="#e63b2e" transform="rotate(18 1 -15)" />
+      <g className="bp-flap"><path d="M-5 -20 q-4 9 1 15 q6 -6 4 -15z" fill="#f2c12e" /><path d="M-6 -12 q-1 4 2 7 q2 -3 1 -6z" fill="#2b6cb0" stroke="none" /></g>
+      <g className="bp-head">
+        <circle cx="4" cy="-27" r="5.8" fill="#e63b2e" />
+        <ellipse cx="6" cy="-27" rx="2.8" ry="2.4" fill="#fff" />
+        <g className="bp-blink"><circle cx="6.3" cy="-27.4" r="1" fill={O} stroke="none" /></g>
+        <path d="M8.5 -29.5 q5.5 0 5 5.5 q-1.2 -2 -4.5 -1.6z" fill="#efe9dc" />
+        <path d="M9 -25.4 q2 0.4 3 1.6" fill="none" strokeWidth="1" />
+      </g>
+      {collar(t, 4.5, -21, 6, 80)}
+    </>
+  ), "", 1.05, 11)),
+  I("pet-turtle", "Schildkröte", "pet", "pet", petItem((t) => (
+    <>
+      <ellipse cx="-8" cy="-2.5" rx="3.6" ry="2.6" fill="#7cb342" />
+      <ellipse cx="8" cy="-2.5" rx="3.6" ry="2.6" fill="#7cb342" />
+      <path d="M-13 -5 l-4 1.5 l4 1z" fill="#7cb342" />
+      <g className="bp-peek">
+        <ellipse cx="13" cy="-8" rx="5" ry="4" fill="#8bc34a" />
+        <circle cx="14.8" cy="-9.2" r="1.1" fill={O} stroke="none" />
+        <path d="M15.5 -6.8 q1.5 1 2.6 -0.2" fill="none" strokeWidth="0.9" />
+      </g>
+      <path d="M-14 -4 Q-14 -21 0 -21 Q14 -21 14 -4Z" fill={t === 3 ? GOLD : "#8d6e3f"} />
+      <path d="M-6 -4.5 v-6 l6 -4 l6 4 v6 M-6 -10.5 l-6 -2 M6 -10.5 l6 -2 M0 -14.5 v-6" fill="none" stroke={t === 3 ? GOLD_D : "#5d4524"} strokeWidth="1.3" />
+      <rect x="-15" y="-5.5" width="30" height="3.4" rx="1.7" fill="#c5e1a5" />
+      {t >= 1 && <circle cx="-3" cy="-16" r="1.4" fill="#fff" opacity="0.5" stroke="none" />}
+      {t >= 2 && <path d="M8 -15 l1 -2 l1 2 l2 0.4 l-1.6 1.2 l0.6 2 l-2 -1.2 l-2 1.2 l0.6 -2 l-1.6 -1.2z" fill={GOLD} strokeWidth="0.6" />}
+    </>
+  ), "", 1, 15)),
+  I("pet-frog", "Frosch", "pet", "pet", petItem((t) => (
+    <>
+      <ellipse cx="-6" cy="-4.5" rx="7.5" ry="5" fill="#4fa84f" />
+      <ellipse cx="0" cy="-9" rx="10.5" ry="8" fill="#6fcf6f" />
+      <g className="bp-throat"><ellipse cx="5" cy="-5.6" rx="5" ry="3" fill="#eaf7cf" /></g>
+      <circle cx="2" cy="-16" r="4" fill="#6fcf6f" />
+      <circle cx="8.5" cy="-15.5" r="4" fill="#6fcf6f" />
+      <g className="bp-blink">
+        <circle cx="2.8" cy="-16.4" r="2" fill={O} stroke="none" />
+        <circle cx="9.3" cy="-15.9" r="2" fill={O} stroke="none" />
+      </g>
+      <circle cx="3.4" cy="-17" r="0.7" fill="#fff" stroke="none" />
+      <circle cx="9.9" cy="-16.5" r="0.7" fill="#fff" stroke="none" />
+      <path d="M2 -10.5 q6 3.5 11 -1" fill="none" />
+      <circle cx="-4" cy="-12" r="1.3" fill="#3f8f3f" stroke="none" />
+      <circle cx="-7" cy="-8" r="1" fill="#3f8f3f" stroke="none" />
+      <path d="M6 -1 q3 -1 6 0.5 l-1 1 h-5z" fill="#4fa84f" />
+      {t >= 1 && <path d="M3 -20 l1.5 -3 l1.5 2 l1.5 -2.5 l1.5 2 l1.5 -3 l1 4 h-8z" fill={t === 3 ? GOLD : "#ffd54f"} strokeWidth="1" />}
+    </>
+  ), "bp-hop", 1)),
+  I("pet-snake", "Schlange", "pet", "pet", petItem((t) => (
+    <>
+      <ellipse cx="-3" cy="-4.5" rx="13" ry="4.8" fill="#4caf50" />
+      <ellipse cx="-3" cy="-9" rx="9.5" ry="4" fill="#5cbf60" />
+      <path d="M-12 -5 h3 M-6 -3 h3 M1 -3 h3 M-9 -9.5 h3 M-2 -10 h3" stroke="#ffd54f" strokeWidth="1.6" />
+      <g className="bp-sway">
+        <path d="M-5 -11 C-6 -19 6 -17 6 -25" stroke={O} strokeWidth="7.5" fill="none" />
+        <path d="M-5 -11 C-6 -19 6 -17 6 -25" stroke="#5cbf60" strokeWidth="4.6" fill="none" />
+        <ellipse cx="8.5" cy="-26.5" rx="5.5" ry="3.8" fill="#5cbf60" />
+        <g className="bp-blink"><circle cx="10" cy="-27.6" r="1.1" fill={O} stroke="none" /></g>
+        <g className="bp-tongue"><path d="M13.8 -25.8 h3.6 l1.6 -1.2 M17.4 -25.8 l1.6 1.2" stroke="#e53935" strokeWidth="0.9" fill="none" /></g>
+        {t >= 1 && <path d="M5 -29.5 l1.2 -2.5 l1.2 1.6 l1.2 -2.2 l1.2 1.6 l1.2 -2.5 l0.6 3.6z" fill={t === 3 ? GOLD : "#ffd54f"} strokeWidth="0.8" />}
+      </g>
+    </>
+  ), "", 1, 14)),
+  I("pet-gecko", "Gecko", "pet", "pet", petItem((t) => (
+    <>
+      <g className="bp-sway"><path d="M-7 -5 Q-19 -6 -21 -13 Q-17 -9 -7 -2.5Z" fill="#8bc34a" /></g>
+      <path d="M-5 -3 l-3 3 M-5 -3 l-1 3 M6 -3 l3 3 M6 -3 l1 3" stroke="#6a9a2a" strokeWidth="1.6" />
+      <ellipse cx="0" cy="-5.5" rx="9" ry="4" fill="#9ccc65" />
+      <ellipse cx="11" cy="-7" rx="5.5" ry="3.6" fill="#9ccc65" />
+      <circle cx="-3" cy="-6" r="1" fill="#ff9800" stroke="none" />
+      <circle cx="2" cy="-4.5" r="1" fill="#ff9800" stroke="none" />
+      <circle cx="-7" cy="-4" r="0.8" fill="#ff9800" stroke="none" />
+      <g className="bp-blink"><circle cx="12" cy="-8.4" r="1.8" fill="#ffd54f" strokeWidth="0.8" /><path d="M12 -9.6 v2.4" stroke={O} strokeWidth="0.8" /></g>
+      <path d="M14 -5.6 q1.5 0.6 2.4 -0.6" fill="none" strokeWidth="0.8" />
+      {collar(t, 7, -7, 6, 90)}
+    </>
+  ), "bp-scurry", 1.25, 13)),
+  I("pet-budgie", "Wellensittich", "pet", "pet", petItem((t) => (
+    <>
+      <path d="M-4 -8 L-13 -1 L-11 0 L-3 -6Z" fill="#1e88e5" />
+      <path d="M-1 -5 v5 M2 -5 v5" stroke="#8a8a8a" strokeWidth="1.3" />
+      <ellipse cx="0" cy="-11" rx="6.2" ry="7.8" fill="#7cd65a" transform="rotate(15 0 -11)" />
+      <g className="bp-flap"><path d="M-4 -15 q-3.5 7 2.5 11 q3.5 -4 1.5 -11z" fill="#64b84a" /><path d="M-3.5 -12 q1 0.8 2 0 M-3 -9 q1 0.8 2 0" fill="none" stroke={O} strokeWidth="0.7" /></g>
+      <g className="bp-head">
+        <circle cx="2.5" cy="-19" r="4.8" fill="#fff176" />
+        <path d="M-0.5 -21.5 q1 0.6 2 0 M-0.8 -19.5 q1 0.6 2 0" fill="none" strokeWidth="0.6" />
+        <g className="bp-blink"><circle cx="3.8" cy="-19.6" r="1" fill={O} stroke="none" /></g>
+        <path d="M5.8 -18.8 q2.3 0 1.8 2.8 q-1.1 -1 -2.3 -1z" fill="#ffb74d" strokeWidth="1" />
+        <circle cx="4" cy="-16" r="0.7" fill="#1e88e5" stroke="none" />
+      </g>
+      {collar(t, 2, -14.5, 5, 80)}
+    </>
+  ), "bp-hop", 1, 9)),
+  I("pet-axolotl", "Axolotl", "pet", "pet", petItem((t) => (
+    <g transform="translate(-2 -9)">
+      <g className="bp-sway"><path d="M-6 2 C-14 2 -22 -2 -24 -8 C-18 -4 -12 -4 -8 -4Z" fill="#ffb3c7" /></g>
+      <ellipse cx="0" cy="2" rx="11" ry="7" fill="#ffc4d4" />
+      <path d="M-6 8 l-2 4 M4 8 l2 4" strokeWidth="2.2" />
+      <g className="bp-gill"><path d="M3 -6 q-2 -8 -7 -9 q3 5 3 9z M15 -6 q0 -9 5 -12 q-1 6 -2 12z" fill={t === 3 ? GOLD : "#ff7aa2"} /></g>
+      <ellipse cx="9" cy="-2" rx="9" ry="7.5" fill="#ffc4d4" />
+      <g className="bp-gill"><path d="M19 -9 q4 -3 6 0 M19 -5 q5 -1 6 2 M18 -1 q4 1 4 4" fill="none" stroke={t === 3 ? GOLD : "#ff7aa2"} strokeWidth="2.4" /></g>
+      <g className="bp-blink"><circle cx="12" cy="-4" r="1.6" fill={O} stroke="none" /><circle cx="6" cy="-4" r="1.6" fill={O} stroke="none" /></g>
+      <path d="M7 1 q2 2 4 0" fill="none" strokeWidth="1.2" />
+      {t >= 1 && <circle cx="2" cy="1" r="1.2" fill="#ff9bb7" stroke="none" />}
+    </g>
+  ), "bp-bob", 1)),
+  I("pet-dragon", "Mini-Drache", "pet", "pet", petItem((t) => {
+    const body = t === 3 ? GOLD : "#7e57c2";
+    return (
+      <>
+        <g className="bp-flap"><path d="M-2 -21 L-13 -36 L-11 -28 L-18 -30 L-12 -21 L-16 -20 L-4 -15Z" fill={t === 3 ? GOLD_L : "#b39ddb"} /></g>
+        <g className="bp-sway"><path d="M-7 -8 Q-18 -6 -19 -14 L-23 -12 L-20 -18.5 L-16.5 -15 Q-15 -10 -6 -12Z" fill={body} /></g>
+        <ellipse cx="-4" cy="-2" rx="3.2" ry="2.6" fill={body} />
+        <ellipse cx="5" cy="-2" rx="3.2" ry="2.6" fill={body} />
+        <ellipse cx="0" cy="-11" rx="8.5" ry="8.5" fill={body} />
+        <ellipse cx="3.5" cy="-9.5" rx="4.5" ry="6" fill="#ffd180" />
+        <path d="M0.5 -12 h6 M0 -9 h7 M0.5 -6 h6" stroke="#e0a85a" strokeWidth="0.9" />
+        <g className="bp-head">
+          <path d="M2 -28 l-2.6 -5.6 l3.8 3z M6.5 -29 l0.2 -5.6 l2.4 4.4z" fill="#ffd180" />
+          <ellipse cx="6" cy="-23.5" rx="6.8" ry="5.6" fill={body} />
+          <ellipse cx="11.5" cy="-21.5" rx="3.8" ry="3.2" fill={body} />
+          <circle cx="13.4" cy="-22.6" r="0.6" fill={O} stroke="none" />
+          <g className="bp-blink"><circle cx="8" cy="-25" r="1.5" fill={O} stroke="none" /></g>
+          <circle cx="8.5" cy="-25.5" r="0.5" fill="#fff" stroke="none" />
+          {t >= 2 && <g className="bp-fire"><path d="M15.5 -21 q5 -2 7 0.5 q-3 0.5 -2 2 q-3 -1 -5 -1.2z" fill="#ff7043" stroke="none" /><path d="M16 -21 q3 -1 4.5 0.4 q-2 0.4 -1.4 1.2z" fill="#ffd54f" stroke="none" /></g>}
         </g>
-      ),
-    };
-  }),
-  I("pet-dragon", "Mini-Drache", "pet", "pet", pet("🐉", 1.15)),
-  I("pet-chick", "Küken", "pet", "pet", pet("🐤", 0.75, false)),
-  I("pet-hedgehog", "Igel", "pet", "pet", pet("🦔", 0.85)),
+      </>
+    );
+  }, "bp-hover", 1.1)),
+  I("pet-chick", "Küken", "pet", "pet", petItem((t) => (
+    <>
+      <path d="M-1 -4 v4 M-1 0 l-1.5 0.6 M-1 0 l1.5 0.6 M3 -4 v4 M3 0 l-1.5 0.6 M3 0 l1.5 0.6" stroke="#ff922b" strokeWidth="1.4" />
+      <ellipse cx="0" cy="-9.5" rx="8" ry="7.5" fill="#ffe066" />
+      <g className="bp-flap"><ellipse cx="-2.5" cy="-9" rx="3.8" ry="2.6" fill="#ffd43b" /></g>
+      <g className="bp-peck">
+        <circle cx="3.5" cy="-17" r="5.6" fill="#ffe066" />
+        <path d="M2.4 -22.2 q-0.5 -3 1.6 -4.2 M3.8 -22.4 q1 -3 3.2 -2.8" fill="none" strokeWidth="1.2" />
+        <g className="bp-blink"><circle cx="5.4" cy="-18" r="1.1" fill={O} stroke="none" /></g>
+        <path d="M8.4 -17.6 l3.8 1.2 l-3.8 1.2z" fill="#ff922b" strokeWidth="1" />
+        <ellipse cx="5" cy="-15" rx="1.4" ry="0.8" fill="#ff9aa8" opacity="0.6" stroke="none" />
+        {t >= 1 && <path d="M-0.5 -21.4 a4 4 0 0 1 7 -1.2" fill="none" stroke={t === 3 ? GOLD : "#ff6b6b"} strokeWidth="1.8" />}
+      </g>
+    </>
+  ), "bp-hop", 0.95, 9)),
+  I("pet-hedgehog", "Igel", "pet", "pet", petItem((t) => (
+    <>
+      <ellipse cx="-6" cy="-1" rx="2.6" ry="1.6" fill="#c9a27a" />
+      <ellipse cx="6" cy="-1" rx="2.6" ry="1.6" fill="#c9a27a" />
+      <path d="M-13 -3 L-15.5 -7.5 L-12 -9 L-14 -13.5 L-9.5 -14 L-10 -18.5 L-5.5 -17 L-3.5 -21.5 L-0.5 -17.5 L3 -20.5 L4.5 -16 L8.5 -17 L8 -12.5 L11 -11.5 L9.5 -6.5 L9 -3Z" fill={t === 3 ? "#a88f4a" : "#7b5a3a"} />
+      <path d="M-9 -8 l-3 -2 M-5 -12 l-2 -3 M0 -13 l0 -3.5 M-4 -6 l-3 -1.5 M3 -9 l2 -2.5" fill="none" stroke="#4a3320" strokeWidth="1" />
+      <path d="M6 -10.5 Q13 -10 17.5 -5 Q12 -2 5 -3.5Z" fill="#f3d9b1" />
+      <g className="bp-sniff"><circle cx="17.5" cy="-5.3" r="1.3" fill={O} stroke="none" /></g>
+      <g className="bp-blink"><circle cx="10.5" cy="-7.8" r="1.1" fill={O} stroke="none" /></g>
+      <ellipse cx="11" cy="-5" rx="1.4" ry="0.8" fill="#ff9aa8" opacity="0.6" stroke="none" />
+      {t >= 1 && <circle cx="-2" cy="-18" r="2" fill={t === 3 ? GOLD : "#e53935"} strokeWidth="1" />}
+      {t >= 2 && <path d="M-2 -20 q0.5 -2 2 -2.2" fill="none" stroke="#3f9e4a" strokeWidth="1.2" />}
+    </>
+  ), "bp-breathe", 1.05, 13)),
 
   // ------------------------------------------------------------- Brillen (10)
   I("glasses-sun", "Klassische Sonnenbrille", "glasses", "eyes", ({ a, t }) => ({
@@ -1089,6 +1539,250 @@ export const ITEMS: Item[] = [
     },
     true,
   ),
+
+  {
+    id: "hat-none",
+    name: "Keine Kappe",
+    cat: "hat",
+    slot: "head",
+    hat: true,
+    icon: (
+      <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+        <path d="M12 38 A20 19 0 0 1 52 38 Z" fill="#1d1d22" stroke={O} strokeWidth="2.6" strokeLinejoin="round" />
+        <path d="M8 38 Q32 50 56 38 Q32 43 8 38Z" fill="#2c2c34" stroke={O} strokeWidth="2.2" strokeLinejoin="round" />
+        <circle cx="32" cy="27" r="5" fill="#fff" />
+        <circle cx="32" cy="32" r="25" fill="none" stroke="#e53935" strokeWidth="5" />
+        <path d="M14.5 14.5 L49.5 49.5" stroke="#e53935" strokeWidth="5" strokeLinecap="round" />
+      </svg>
+    ),
+    render: () => ({}),
+  },
+
+  // ------------------------------------------------------------- Frisuren (20)
+  H("short", "Kurzhaarschnitt", "#5b3a1e", "#c98b4a", (c) => ({ front: P(skullD(-0.42, 1.05, zig(8, -0.42, 0.13)), c) })),
+  H("undercut", "Undercut", "#2b1d14", "#8a6a4a", (c) => ({
+    front: (
+      <>
+        {P(skullD(-0.42, 1.02), shade(c, 0.2), "none", 0, { opacity: 0.3 })}
+        {P("M-0.78 -0.5 Q-0.85 -1.28 0.1 -1.26 Q0.95 -1.24 1.04 -0.56 Q0.62 -0.98 0.08 -0.84 Q-0.42 -0.72 -0.78 -0.5Z", c)}
+        {P("M-0.4 -1.0 Q0.1 -1.15 0.6 -0.95", "none", shade(c, 0.3), 1.6)}
+      </>
+    ),
+  })),
+  H("mohawk", "Irokese", "#ec4899", "#7c3aed", (c) => ({
+    front: (
+      <>
+        {P(skullD(-0.42, 1.02), "#3a2a20", "none", 0, { opacity: 0.22 })}
+        {P("M-0.5 -0.86 L-0.6 -1.35 L-0.3 -1.02 L-0.28 -1.62 L-0.06 -1.06 L0.06 -1.8 L0.2 -1.06 L0.36 -1.62 L0.4 -1.0 L0.64 -1.34 L0.55 -0.84 Q0 -1.08 -0.5 -0.86Z", c)}
+      </>
+    ),
+  })),
+  H("afro", "Afro", "#2a1a10", "#6b4a2a", (c) => {
+    const bumps = 18;
+    let d = "";
+    for (let i = 0; i <= bumps; i++) {
+      const ang = Math.PI * 0.92 + (Math.PI * 1.16 * i) / bumps;
+      const x = Math.cos(ang) * 1.42;
+      const y = -0.5 + Math.sin(ang) * 1.32;
+      d += i === 0 ? `M${x.toFixed(3)} ${y.toFixed(3)}` : ` A0.16 0.16 0 0 1 ${x.toFixed(3)} ${y.toFixed(3)}`;
+    }
+    return {
+      back: P(d + " Q0 0.55 " + (Math.cos(Math.PI * 0.92) * 1.42).toFixed(3) + " " + (-0.5 + Math.sin(Math.PI * 0.92) * 1.32).toFixed(3) + "Z", c),
+      front: P(skullD(-0.5, 1.04, zig(7, -0.5, 0.1)), c),
+    };
+  }),
+  H("curls", "Locken", "#8b4513", "#e09a5a", (c) => ({
+    front: (
+      <>
+        {[-0.9, -0.62, -0.3, 0, 0.3, 0.62, 0.9].map((x, i) => (
+          <ellipse key={i} cx={x} cy={-Math.sqrt(Math.max(0, 1.1 - x * x)) - 0.02} rx="0.26" ry="0.24" fill={c} stroke={O} strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+        ))}
+        {[-0.78, -0.4, 0, 0.4, 0.78].map((x, i) => (
+          <ellipse key={`l${i}`} cx={x} cy={-0.5 - (1 - Math.abs(x)) * 0.12} rx="0.2" ry="0.2" fill={c} stroke={O} strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+        ))}
+        {P(skullD(-0.55, 1.02), c, "none")}
+        {P("M-0.5 -0.8 q0.1 -0.12 0.2 0 M0.1 -0.95 q0.1 -0.12 0.2 0 M0.5 -0.72 q0.1 -0.12 0.2 0", "none", shade(c, 0.35), 1.5)}
+      </>
+    ),
+  })),
+  H("ponytail", "Pferdeschwanz", "#d9a441", "#f6e27a", (c) => ({
+    back: P("M0.5 -0.98 Q1.55 -1.15 1.48 -0.1 Q1.44 0.65 1.12 1.1 Q1.1 0.35 0.94 -0.28 Q0.82 -0.7 0.5 -0.78Z", c),
+    front: (
+      <>
+        {P(skullD(-0.45, 1.05, part(-0.45, -0.3, -0.92)), c)}
+        {P("M0.74 -0.98 l0.2 0.2 l-0.1 0.12 l-0.22 -0.18z", "#e11d48", O, 1.8)}
+      </>
+    ),
+  })),
+  H("bun", "Dutt", "#6b3e26", "#b07a52", (c) => ({
+    front: (
+      <>
+        {P("M0 -1.5 m-0.34 0 a0.34 0.3 0 1 0 0.68 0 a0.34 0.3 0 1 0 -0.68 0", c)}
+        {P("M-0.18 -1.55 q0.18 -0.16 0.32 0.02", "none", shade(c, 0.35), 1.5)}
+        {P(skullD(-0.42, 1.04, part(-0.42, 0, -0.95)), c)}
+        {P("M-0.3 -1.2 q0.3 0.08 0.6 0", "none", "#e11d48", 3)}
+      </>
+    ),
+  })),
+  H("manbun", "Man-Bun", "#3b2a1a", "#8a6a4a", (c) => ({
+    front: (
+      <>
+        {P(skullD(-0.42, 1.02), shade(c, 0.2), "none", 0, { opacity: 0.3 })}
+        {P("M-0.36 -1.42 a0.26 0.22 0 1 0 0.5 0 a0.26 0.22 0 1 0 -0.5 0", c)}
+        {P(skullD(-0.62, 1.05, part(-0.62, 0.2, -0.85)), c)}
+        {P("M-0.62 -0.82 Q-0.1 -1.12 0.62 -0.82", "none", shade(c, 0.3), 1.4)}
+      </>
+    ),
+  })),
+  H("braids", "Zöpfe", "#c0392b", "#f39c7a", (c) => ({
+    back: (
+      <>
+        {[-1, 1].map((s) => (
+          <g key={s}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <ellipse key={i} cx={s * (1.0 + (i % 2) * 0.04)} cy={-0.05 + i * 0.27} rx="0.17" ry="0.2" fill={c} stroke={O} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            ))}
+            {P(`M${s * 0.88} 1.58 l${s * 0.14} -0.1 l${s * 0.14} 0.1 l${-s * 0.14} 0.12z`, "#2563eb", O, 1.6)}
+          </g>
+        ))}
+      </>
+    ),
+    front: P(skullD(-0.3, 1.05, part(-0.3, 0, -0.98)), c),
+  })),
+  H("bob", "Bob", "#1f1f1f", "#7c3aed", (c) => ({
+    back: P("M-1.13 -0.2 Q-1.28 -1.32 0 -1.2 Q1.28 -1.32 1.13 -0.2 L1.13 0.58 Q0.98 0.66 0.84 0.56 L-0.84 0.56 Q-0.98 0.66 -1.13 0.58Z", c),
+    front: (
+      <>
+        {P(skullD(-0.3, 1.07, (x) => ` L${x - 0.02} -0.36 L${-x + 0.02} -0.36Z`), c)}
+        {[-1, 1].map((s) => (
+          <g key={s}>{P(`M${s * 0.84} -0.4 Q${s * 0.95} 0.15 ${s * 0.86} 0.57 L${s * 1.13} 0.58 Q${s * 1.16} 0 ${s * 1.06} -0.5Z`, c)}</g>
+        ))}
+      </>
+    ),
+  })),
+  H("long", "Lange Haare", "#7b4a2a", "#d9a441", (c) => ({
+    back: P("M-1.1 -0.3 Q-1.3 -1.32 0 -1.22 Q1.3 -1.32 1.1 -0.3 Q1.25 1.3 1.4 2.4 Q0.98 2.62 0.62 2.32 L-0.62 2.32 Q-0.98 2.62 -1.4 2.4 Q-1.25 1.3 -1.1 -0.3Z", c),
+    front: (
+      <>
+        {P(skullD(-0.4, 1.06, part(-0.4, 0, -0.92)), c)}
+        {[-1, 1].map((s) => (
+          <g key={s}>{P(`M${s * 0.86} -0.45 Q${s * 0.98} 0.4 ${s * 0.9} 1.05 L${s * 1.16} 1.0 Q${s * 1.18} 0.1 ${s * 1.06} -0.55Z`, c)}</g>
+        ))}
+      </>
+    ),
+  })),
+  H("bald", "Glatze mit Glanz", "#ffffff", "#ffffff", (_c, t) => ({
+    front: (
+      <>
+        <ellipse cx="-0.38" cy="-0.7" rx="0.34" ry="0.13" transform="rotate(-28 -0.38 -0.7)" fill="#fff" opacity="0.9" />
+        <ellipse cx="-0.05" cy="-0.9" rx="0.07" ry="0.04" fill="#fff" opacity="0.75" />
+        {t >= 1 && P("M0.32 -0.98 l0.05 -0.14 l0.05 0.14 l0.14 0.04 l-0.14 0.04 l-0.05 0.14 l-0.05 -0.14 l-0.14 -0.04z", "#fff", "none")}
+      </>
+    ),
+  }), { shine: false }),
+  H("sidepart", "Seitenscheitel", "#4a2f1b", "#b07a52", (c) => ({
+    front: (
+      <>
+        {P(skullD(-0.4, 1.05, (x) => ` Q0.3 -0.52 -0.34 -0.86 Q-0.7 -0.62 ${-x} -0.4Z`), c)}
+        {P("M-0.36 -0.88 Q-0.32 -1.0 -0.34 -1.06", "none", shade(c, -0.4), 1.6)}
+        {P("M-0.1 -0.92 Q0.4 -0.9 0.75 -0.6 M0.0 -0.8 Q0.4 -0.75 0.7 -0.5", "none", shade(c, 0.3), 1.4)}
+      </>
+    ),
+  })),
+  H("quiff", "Tolle", "#1c1c1c", "#6b7280", (c) => ({
+    front: (
+      <>
+        {P(skullD(-0.45, 1.03, zig(6, -0.45, 0.08)), c)}
+        {P("M-0.72 -0.76 Q-0.82 -1.48 0.2 -1.58 Q0.98 -1.62 1.08 -1.15 Q0.72 -1.3 0.46 -1.1 Q0.92 -0.96 0.96 -0.6 Q0.3 -0.96 -0.72 -0.76Z", c)}
+        {P("M-0.4 -1.2 Q0.1 -1.45 0.7 -1.32 M-0.3 -0.95 Q0.2 -1.12 0.7 -0.9", "none", shade(c, 0.35), 1.4)}
+      </>
+    ),
+  })),
+  H("spikes", "Blitz-Spikes", "#2563eb", "#7fd3ff", (c) => {
+    const n = 10;
+    let d = "";
+    for (let i = 0; i <= n; i++) {
+      const ang = Math.PI * 1.08 + (Math.PI * 0.84 * i) / n;
+      const r = i % 2 ? 1.62 : 1.0;
+      const x = Math.cos(ang) * r * (i % 2 ? 1 : 1.04);
+      const y = Math.sin(ang) * r - 0.05;
+      d += `${i === 0 ? "M" : " L"}${x.toFixed(3)} ${y.toFixed(3)}`;
+    }
+    const x0 = (Math.cos(Math.PI * 1.08) * 1.04).toFixed(3);
+    const y0 = (Math.sin(Math.PI * 1.08) - 0.05).toFixed(3);
+    return {
+      front: (
+        <>
+          {P(`${d} Q0 -0.6 ${x0} ${y0}Z`, c)}
+          {P(skullD(-0.4, 1.05, zig(6, -0.4, 0.14)), c)}
+        </>
+      ),
+    };
+  }),
+  H("dreads", "Dreads", "#3d2817", "#b8860b", (c) => ({
+    back: (
+      <>
+        {[-1.04, -0.86, -0.64, 0.64, 0.86, 1.04].map((x, i) => (
+          <g key={i}>{rope(`M${x * 0.92} -0.6 Q${x * 1.08} 0.4 ${x * 1.02} ${1.3 + (i % 2) * 0.25}`, c, 4.5)}</g>
+        ))}
+      </>
+    ),
+    front: (
+      <>
+        {P(skullD(-0.4, 1.06, zig(9, -0.4, 0.1)), c)}
+        {[-1, 1].map((s) => (
+          <g key={s}>
+            {rope(`M${s * 0.88} -0.5 Q${s * 1.0} 0.2 ${s * 0.94} 0.9`, c, 4.5)}
+            {P(`M${s * 0.92} 0.3 h${s * 0.12}`, "none", "#d4a017", 3)}
+          </g>
+        ))}
+      </>
+    ),
+  })),
+  H("boxbraids", "Box Braids", "#1a1a1a", "#d4a017", (c) => ({
+    back: (
+      <>
+        {[-1.1, -0.98, -0.86, -0.74, 0.74, 0.86, 0.98, 1.1].map((x, i) => (
+          <g key={i}>
+            {rope(`M${x * 0.9} -0.7 Q${x * 1.06} 0.6 ${x * 1.0} ${1.8 + (i % 3) * 0.15}`, c, 2.6)}
+            <ellipse cx={x * 1.0} cy={1.84 + (i % 3) * 0.15} rx="0.06" ry="0.08" fill={GOLD} stroke={O} strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+          </g>
+        ))}
+      </>
+    ),
+    front: (
+      <>
+        {P(skullD(-0.4, 1.05, part(-0.4, 0, -0.94)), c)}
+        {P("M-0.6 -0.78 Q-0.3 -0.98 0 -0.95 M0.6 -0.78 Q0.3 -0.98 0 -0.95", "none", shade(c, 0.3), 1.2)}
+      </>
+    ),
+  })),
+  H("emo", "Emo-Pony", "#3b1f5e", "#a855f7", (c) => ({
+    front: (
+      <>
+        {P(skullD(-0.45, 1.06), c)}
+        {P("M0.8 -0.72 Q0.15 -0.62 -0.22 -0.22 Q-0.5 0.0 -0.98 -0.06 Q-1.06 -0.42 -0.9 -0.66Z", c)}
+        {P("M0.4 -0.62 Q-0.1 -0.45 -0.5 -0.1", "none", shade(c, 0.35), 1.4)}
+      </>
+    ),
+  })),
+  H("mullet", "Vokuhila", "#a0522d", "#e8b06a", (c) => ({
+    back: P("M-1.02 -0.3 Q-1.16 0.6 -1.3 1.25 Q-0.95 1.08 -0.72 1.32 L0.72 1.32 Q0.95 1.08 1.3 1.25 Q1.16 0.6 1.02 -0.3Z", c),
+    front: P(skullD(-0.45, 1.05, zig(7, -0.45, 0.1)), c),
+  })),
+  H("spacebuns", "Space Buns", "#f472b6", "#a5f3fc", (c) => ({
+    front: (
+      <>
+        {[-1, 1].map((s) => (
+          <g key={s}>
+            {P(`M${s * 0.26 - 0.27} -1.2 a0.27 0.25 0 1 0 0.54 0 a0.27 0.25 0 1 0 -0.54 0`, c)}
+            {P(`M${s * 0.26 - 0.12} -1.24 q0.12 -0.12 0.22 0.02 q-0.06 0.1 -0.14 0.02`, "none", shade(c, 0.4), 1.4)}
+          </g>
+        ))}
+        {P(skullD(-0.4, 1.05, part(-0.4, 0, -0.95)), c)}
+      </>
+    ),
+  })),
 
   // ------------------------------------------------------------- Tattoos (10)
   I("tattoo-bolt", "Blitz am Arm", "tattoo", "tattoo", (c) => armTattoo(c, (s, t) => <g transform={`scale(${s})`}>{bolt(0, 0, 1.6, t >= 2 ? "#ffcf33" : "none", INK, 1.6)}</g>)),
@@ -2047,6 +2741,7 @@ export const ITEMS: Item[] = [
       ),
     };
   }),
+  ...COLORS,
 ];
 
 /** Schuh über Blitzis Fuß */
@@ -2101,11 +2796,16 @@ export const hidesCap = (ids: string[] | undefined) => wornItems(ids).some((w) =
 /** Ebenen: hinter dem Körper, auf dem Rumpf (Oberteile), auf den Beinen (Hosen, Schuhe), vor allem */
 export function itemLayer(ids: string[] | undefined, a: Anchors, layer: Layer, uid = "i"): ReactNode[] {
   const t = tierOf(a.stage);
-  return wornItems(ids).flatMap(({ item, n }) => {
-    const part = item.render({ a, t, k: `${uid}-${item.id}-${n}`, n })[layer];
+  const worn = wornItems(ids);
+  const count = (slot: Slot) => worn.filter((w) => w.item.slot === slot).length;
+  return worn.flatMap(({ item, n }) => {
+    const part = item.render({ a, t, k: `${uid}-${item.id}-${n}`, n, m: count(item.slot) })[layer];
     return part ? [<g key={`${item.id}-${n}`}>{part}</g>] : [];
   });
 }
+
+/** Gewählte Blitzi-Farbe (die zuletzt gewählte) */
+export const skinOf = (ids: string[] | undefined): Skin | undefined => wornItems(ids).find((w) => w.item.skin)?.item.skin;
 
 /** Spitzname vor dem Namen: „Stromi (Mia Lang)“ */
 export const blitziName = (personName: string, nickname: string | null | undefined) =>

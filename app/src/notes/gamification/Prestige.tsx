@@ -72,7 +72,7 @@ export function PrestigeModal(props: { member: Member; onClose: () => void }) {
             {ITEMS.filter((i) => i.cat === cat).map((i) => (
               <button key={i.id} type="button" className="nk-prestige-item" aria-pressed={item === i.id} disabled={owned.has(i.id)}
                 title={owned.has(i.id) ? `${i.name} – schon vorhanden` : i.name} onClick={() => (setItem(i.id), setError(undefined))}>
-                <Blitzi mood="happy" stage={14} items={[i.id]} size={56} still noShadow />
+                {i.icon ?? <Blitzi mood="happy" stage={14} items={[i.id]} size={56} still noShadow />}
                 <span>{i.name}</span>
               </button>
             ))}
