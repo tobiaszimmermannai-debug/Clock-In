@@ -91,6 +91,8 @@ export type Item = {
   icon?: ReactNode;
   /** Blitzi-Farbe */
   skin?: Skin;
+  /** Frauenfrisur: Blitzi wird zur Blitzi-Frau (Wimpern, Rouge, Sport-BH) */
+  fem?: boolean;
   render: (c: Ctx) => Layers;
 };
 
@@ -609,8 +611,60 @@ const H = (id: string, name: string, color: string, streak: string, draw: (c: st
   cat: "hair",
   slot: "hair",
   hat: true,
+  fem: FEM_HAIR.has(id),
   render: hairItem(color, streak, draw, { mid: MID_HAIR.has(id), ...opts }),
 });
+/** Langhaar-/Frauenfrisuren */
+const FEM_HAIR = new Set(["long", "ponytail", "braids", "bob", "bun", "spacebuns", "boxbraids"]);
+
+/** Blitzi-Frau: Wimpern, Rouge und – wenn kein Oberteil getragen wird – ein Sport-BH */
+function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean): Layers {
+  const lashes = (
+    <g stroke={O} strokeWidth="2" strokeLinecap="round" fill="none">
+      {[-1, 1].map((s) =>
+        [-75, -45, -18].map((deg, i) => {
+          const r = (deg * Math.PI) / 180;
+          const x = s * (a.eye.x + Math.cos(r) * 6);
+          const y = a.eye.y + Math.sin(r) * 7.6;
+          const len = 4 + i;
+          return <path key={`${s}${i}`} d={`M${x} ${y} l${s * Math.cos(r - 0.5) * len} ${Math.sin(r - 0.5) * len}`} />;
+        }),
+      )}
+    </g>
+  );
+  const blush = [-1, 1].map((s) => <ellipse key={s} cx={s * a.head.rx * 0.62} cy={a.eye.y + 11} rx="6" ry="3.2" fill="#ff6b9a" opacity="0.35" />);
+  if (hasTop) return { front: <g>{blush}{lashes}</g> };
+  const y1 = Math.min(a.shoulder.y, a.chest.cy) - 2;
+  const y2 = a.chest.cy + Math.max(10, (a.belly.cy - a.chest.cy) * 0.5) + 4;
+  const neck = lerp(y1, y2, 0.45);
+  const w = Math.max(a.chest.rx, a.bellyRx * 0.7) * 0.55;
+  const col = t === 3 ? "#1d1d22" : "#e84393";
+  const trim = t === 3 ? GOLD : t >= 1 ? "#ffffff" : "#c2185b";
+  const clip = `${k}-bra`;
+  const edge = `M-200 ${y1} H${-w} Q0 ${neck + 6} ${w} ${y1} H200`;
+  return {
+    body: (
+      <g clipPath={`url(#${a.torsoClip})`}>
+        <clipPath id={clip}>
+          <path d={`${edge} V${y2} H-200Z`} />
+        </clipPath>
+        <g clipPath={`url(#${clip})`}>
+          <rect x="-200" y={y1 - 10} width="400" height={y2 - y1 + 12} fill={col} />
+          {[-1, 1].map((s) => <ellipse key={s} cx={s * a.shoulder.x} cy={a.shoulder.y} rx={a.shoulder.r * 1.2} ry={a.shoulder.r * 1.2} fill={a.skin} />)}
+          <rect x="-200" y={y2 - 6} width="400" height="6" fill={trim} />
+          {t >= 2 && <path d={`M0 ${neck + 4} V${y2 - 6}`} stroke={trim} strokeWidth="2" />}
+        </g>
+        <path d={`M${-w} ${y1} Q0 ${neck + 6} ${w} ${y1}`} stroke={O} strokeWidth="2.4" fill="none" />
+        <path d={`M-200 ${y2} H200`} stroke={O} strokeWidth="2.4" />
+        {[-1, 1].map((s) => (
+          <path key={s} d={`M${s * w} ${y1} L${s * (a.shoulder.x - a.shoulder.r * 0.3)} ${a.shoulder.y - a.shoulder.r * 0.9}`} stroke={col} strokeWidth="5" strokeLinecap="round" />
+        ))}
+        {t === 3 && star(0, lerp(neck + 6, y2 - 6, 0.5), 4, GOLD, GOLD_D, 0.8)}
+      </g>
+    ),
+    front: <g>{blush}{lashes}</g>,
+  };
+}
 const MID_HAIR = new Set(["afro", "ponytail", "braids", "bob", "mullet"]);
 
 // ---------------------------------------------------------------------------------------------
@@ -2798,10 +2852,21 @@ export function itemLayer(ids: string[] | undefined, a: Anchors, layer: Layer, u
   const t = tierOf(a.stage);
   const worn = wornItems(ids);
   const count = (slot: Slot) => worn.filter((w) => w.item.slot === slot).length;
-  return worn.flatMap(({ item, n }) => {
+  // Blitzi-Frau: Sport-BH direkt auf dem Rumpf, Wimpern/Rouge vor Brillen, Bärten und Hüten
+  const fem = worn.some((w) => w.item.fem) ? femLayers(a, t, `${uid}-fem`, count("top") > 0)[layer] : null;
+  const femAt = SLOT_ORDER.indexOf(layer === "body" ? "color" : "beard");
+  const out: ReactNode[] = [];
+  let placed = !fem;
+  for (const { item, n } of worn) {
+    if (!placed && SLOT_ORDER.indexOf(item.slot) >= femAt) {
+      out.push(<g key="fem">{fem}</g>);
+      placed = true;
+    }
     const part = item.render({ a, t, k: `${uid}-${item.id}-${n}`, n, m: count(item.slot) })[layer];
-    return part ? [<g key={`${item.id}-${n}`}>{part}</g>] : [];
-  });
+    if (part) out.push(<g key={`${item.id}-${n}`}>{part}</g>);
+  }
+  if (!placed) out.push(<g key="fem">{fem}</g>);
+  return out;
 }
 
 /** Gewählte Blitzi-Farbe (die zuletzt gewählte) */
