@@ -1666,12 +1666,13 @@ export const ITEMS: Item[] = [
     const by = (x: number) => -Math.sqrt(Math.max(0, 1 - (x / 1.06) ** 2)) * 1.0 + 0.12;
     const dark = shade("#f2d36a", -0.35);
     return {
-      front: (
+      // Kopf bleibt eine runde Kugel: die Spitzen kommen nur hinter dem Kopf hervor, keine Haarkante auf der Stirn
+      front: null,
+      back: (
         <>
           {sp.map(([l, r, tx, ty], i) =>
             P(`M${l} ${by(l).toFixed(3)} Q${((l + tx) / 2 - 0.06).toFixed(3)} ${((by(l) + ty) / 2).toFixed(3)} ${tx} ${ty} Q${((r + tx) / 2 + 0.04).toFixed(3)} ${((by(r) + ty) / 2 + 0.08).toFixed(3)} ${r} ${by(r).toFixed(3)}Z`, c, O, 2.4, { key: `s${i}` }),
           )}
-          {P(skullD(-0.6, 1.06, (x) => ` Q0 -0.5 ${-x} -0.6Z`), c)}
           {sp.slice(0, 4).map(([l, r, tx, ty], i) =>
             P(`M${((l + r) / 2).toFixed(3)} ${(by((l + r) / 2) - 0.05).toFixed(3)} Q${((l + r) / 2 + (tx - (l + r) / 2) * 0.35).toFixed(3)} ${((by((l + r) / 2) + ty) / 2).toFixed(3)} ${(tx - 0.06).toFixed(3)} ${(ty + 0.22).toFixed(3)}`, "none", dark, 1.3, { key: `d${i}` }),
           )}
@@ -1679,7 +1680,7 @@ export const ITEMS: Item[] = [
         </>
       ),
     };
-  }, { shine: false }),
+  }, { shine: false, mid: true }),
   H("undercut", "Undercut", "#2b1d14", "#8a6a4a", (c) => ({
     front: (
       <>
