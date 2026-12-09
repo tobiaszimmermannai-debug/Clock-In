@@ -618,7 +618,7 @@ const H = (id: string, name: string, color: string, streak: string, draw: (c: st
 const FEM_HAIR = new Set(["long", "ponytail", "braids", "bob", "bun", "spacebuns", "boxbraids"]);
 
 /** Blitzi-Frau: Wimpern, Rouge und – wenn kein Oberteil getragen wird – ein Sport-BH */
-function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean): Layers {
+function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean): Layers & { over?: ReactNode } {
   const lashes = (
     <g stroke={O} strokeWidth="2" strokeLinecap="round" fill="none">
       {[-1, 1].map((s) =>
@@ -633,11 +633,34 @@ function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean): Layers 
     </g>
   );
   const blush = [-1, 1].map((s) => <ellipse key={s} cx={s * a.head.rx * 0.62} cy={a.eye.y + 11} rx="6" ry="3.2" fill="#ff6b9a" opacity="0.35" />);
-  if (hasTop) return { front: <g>{blush}{lashes}</g> };
   const y1 = Math.min(a.shoulder.y, a.chest.cy) - 2;
   const y2 = a.chest.cy + Math.max(10, (a.belly.cy - a.chest.cy) * 0.5) + 4;
   const neck = lerp(y1, y2, 0.45);
   const w = Math.max(a.chest.rx, a.bellyRx * 0.7) * 0.55;
+  // Oberweite: zwei runde Formen auf der Brust, wachsen mit dem Körper mit
+  const bust = { x: w * 0.5, y: lerp(neck, y2, 0.5), rx: Math.max(7, w * 0.55), ry: Math.max(6, (y2 - neck) * 0.62) };
+  const bustLines = (color: string, op: number) => (
+    <g clipPath={`url(#${a.torsoClip})`} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" opacity={op}>
+      {[-1, 1].map((s) => (
+        <path key={s} d={`M${s * (bust.x + bust.rx * 0.95)} ${bust.y - bust.ry * 0.2} Q${s * (bust.x + bust.rx * 0.8)} ${bust.y + bust.ry * 1.05} ${s * bust.x} ${bust.y + bust.ry} Q${s * bust.rx * 0.25} ${bust.y + bust.ry} ${s * 1.5} ${bust.y + bust.ry * 0.45}`} />
+      ))}
+    </g>
+  );
+  const shine = (op: number) =>
+    [-1, 1].map((sd) => (
+      <ellipse key={`h${sd}`} cx={sd * bust.x - bust.rx * 0.25} cy={bust.y - bust.ry * 0.3} rx={bust.rx * 0.45} ry={bust.ry * 0.3} fill="#fff" opacity={op} />
+    ));
+  if (hasTop)
+    return {
+      front: <g>{blush}{lashes}</g>,
+      over: (
+        <g>
+          <g clipPath={`url(#${a.torsoClip})`}>{shine(0.18)}</g>
+          {bustLines("#fff", 0.35)}
+          {bustLines(O, 0.6)}
+        </g>
+      ),
+    };
   const col = t === 3 ? "#1d1d22" : "#e84393";
   const trim = t === 3 ? GOLD : t >= 1 ? "#ffffff" : "#c2185b";
   const clip = `${k}-bra`;
@@ -651,6 +674,10 @@ function femLayers(a: Anchors, t: Ctx["t"], k: string, hasTop: boolean): Layers 
         <g clipPath={`url(#${clip})`}>
           <rect x="-200" y={y1 - 10} width="400" height={y2 - y1 + 12} fill={col} />
           {[-1, 1].map((s) => <ellipse key={s} cx={s * a.shoulder.x} cy={a.shoulder.y} rx={a.shoulder.r * 1.2} ry={a.shoulder.r * 1.2} fill={a.skin} />)}
+          {[-1, 1].map((sd) => (
+            <ellipse key={`c${sd}`} cx={sd * bust.x} cy={bust.y} rx={bust.rx} ry={bust.ry} fill={t === 3 ? "#2e2e38" : col} stroke={t === 3 ? GOLD : O} strokeWidth="2.2" />
+          ))}
+          {shine(0.3)}
           <rect x="-200" y={y2 - 6} width="400" height="6" fill={trim} />
           {t >= 2 && <path d={`M0 ${neck + 4} V${y2 - 6}`} stroke={trim} strokeWidth="2" />}
         </g>
@@ -2853,7 +2880,8 @@ export function itemLayer(ids: string[] | undefined, a: Anchors, layer: Layer, u
   const worn = wornItems(ids);
   const count = (slot: Slot) => worn.filter((w) => w.item.slot === slot).length;
   // Blitzi-Frau: Sport-BH direkt auf dem Rumpf, Wimpern/Rouge vor Brillen, Bärten und Hüten
-  const fem = worn.some((w) => w.item.fem) ? femLayers(a, t, `${uid}-fem`, count("top") > 0)[layer] : null;
+  const femAll = worn.some((w) => w.item.fem) ? femLayers(a, t, `${uid}-fem`, count("top") > 0) : null;
+  const fem = femAll?.[layer];
   const femAt = SLOT_ORDER.indexOf(layer === "body" ? "color" : "beard");
   const out: ReactNode[] = [];
   let placed = !fem;
@@ -2866,6 +2894,8 @@ export function itemLayer(ids: string[] | undefined, a: Anchors, layer: Layer, u
     if (part) out.push(<g key={`${item.id}-${n}`}>{part}</g>);
   }
   if (!placed) out.push(<g key="fem">{fem}</g>);
+  // mit Oberteil: Oberweite als Linien über dem Stoff
+  if (layer === "body" && femAll?.over) out.push(<g key="fem-over">{femAll.over}</g>);
   return out;
 }
 
