@@ -195,7 +195,7 @@ export function Approvals({ profile }: { profile: Profile }) {
 
       {overtime.length > 0 && (
         <Section title="Überstunden" aside={<SectionAside count={overtime.length} enabled={isAdmin && overtime.length > 1} busy={busy} onAll={() => void approveAll("overtime", overtime.map((x) => x.id))} />}
-          footer={!isAdmin ? `Überstunden geben nur ${approvers()} frei.` : undefined}>
+          footer={`${!isAdmin ? `Überstunden geben nur ${approvers()} frei. ` : ""}Ohne Entscheidung nach 12 Std. automatisch abgelehnt.`}>
           {overtime.map((o) => {
             const minutes = o.shift ? Math.floor((Date.parse(o.recorded_at) - Date.parse(o.shift.ends_at)) / 60_000) : 0;
             return (
@@ -214,7 +214,7 @@ export function Approvals({ profile }: { profile: Profile }) {
 
       {early.length > 0 && (
         <Section title="Früher gegangen" aside={<span>{early.length}</span>}
-          footer={isAdmin ? "Ohne Freigabe zählt nur die gearbeitete Zeit (Minusstunden)." : `Entscheiden ${approvers()} (auch per Telegram).`}>
+          footer={`${isAdmin ? "Ohne Freigabe zählt nur die gearbeitete Zeit (Minusstunden)." : `Entscheiden ${approvers()} (auch per Telegram).`} Nach 12 Std. ohne Entscheidung automatisch abgelehnt.`}>
           {early.map((e) => {
             const minutes = e.shift ? Math.max(0, Math.round((Date.parse(e.shift.ends_at) - Date.parse(e.recorded_at)) / 60_000)) : 0;
             return (

@@ -159,6 +159,7 @@ Testeintrag danach löschen: `delete from public.time_logs where note = 'Test';`
 70. `supabase/migrations/20261210090000_blitzi_first_prestige_3_items.sql` (Blitzi-Prestige: beim ersten Mal 3 Items wählen, danach 1)
 71. `supabase/migrations/20261211090000_blitzi_142_items_min_stage.sql` (Blitzi: 142 Items, optionale Mindest-Stufe)
 72. `supabase/migrations/20261212090000_blitzi_147_items.sql` (Blitzi: 147 Items – 5 neue Haustiere mit Klick-Animation)
+73. `supabase/migrations/20261212100000_auto_reject_12h.sql` (Überstunden / früher gegangen: nach 12 Std. ohne Entscheidung automatisch abgelehnt)
 
 Danach `select jobname, schedule from cron.job;` → Zeilen `clockin-hourly` (Auto-Checkout, 18-Uhr-Abfrage,
 Wochenbericht) und `clockin-staffing` (Studio besetzt?). Fehlen sie: **Integrations → Cron** aktivieren und
