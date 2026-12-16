@@ -83,7 +83,7 @@ export function Hours({ me }: { me: Me }) {
         <p className="muted small">
           Ab Schichtbeginn (bis {rules.late_tolerance_minutes} Min. Verspätung gilt als pünktlich) bis Schichtende; Überstunden nach Freigabe.
           Jede Pause zählt mindestens {rules.min_break_minutes} Min., gesetzlich 30 Min. ab 6 Std. und 45 Min. ab 9 Std. Arbeit.
-          {me.role === "trainee"
+          {me.role === "trainee" || me.trainee_lead
             ? `Urlaub und Krank zählen je Tag Wochenstunden ÷ ${String(ABSENCE_WEEK_DAYS).replace(".", ",")}${target > 0 ? ` (bei dir ${fmtHM(Math.round(target / ABSENCE_WEEK_DAYS))} Std.)` : ""}, Schule ${fmtHM(SCHOOL_CREDIT_MINUTES)} Std.; krank ab einer Uhrzeit anteilig.`
             : `Urlaub zählt 6,5 Std., Schule ${fmtHM(SCHOOL_CREDIT_MINUTES)} Std., Krank mit den Stunden der geplanten Schicht.`}{" "}
           Ausstempeln vergessen? Dann zählt die Zeit erst nach Freigabe durch {approvers()}.

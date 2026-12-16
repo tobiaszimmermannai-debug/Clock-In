@@ -14,7 +14,8 @@ import { publicAppUrl } from "../lib/config";
 import { berlinDate, weekStart } from "../lib/dates";
 import { registerStudios } from "../lib/studios";
 import { kioskDb, planClient } from "../lib/supabase";
-import type { Location } from "../lib/types";
+import type { Location, Role } from "../lib/types";
+import { asLead } from "../lib/lead";
 import { useWishes } from "../lib/wishes";
 
 const IDLE_MS = 5 * 60_000;
@@ -142,8 +143,9 @@ function UnlockQr(props: { onCancel: () => void; onUnlocked: (u: Unlocked) => vo
         const db = planClient();
         const { data: auth, error: otpError } = await db.auth.verifyOtp({ token_hash: body.token_hash, type: "magiclink" });
         if (otpError || !auth.user) throw new Error(otpError?.message ?? "Anmeldung fehlgeschlagen.");
-        const { data: profile } = await db.from("users").select("id, first_name, last_name, role, home_location_id")
+        const { data: raw } = await db.from("users").select("id, first_name, last_name, role, home_location_id")
           .eq("auth_user_id", auth.user.id).maybeSingle();
+        const profile = raw ? await asLead(db, raw as Profile & { role: Role; home_location_id: string | null }) : raw;
         if (!profile || profile.role !== "manager" || !profile.home_location_id) {
           await db.auth.signOut({ scope: "local" });
           throw new Error("Nur eine Studioleitung mit Heimatstudio kann hier planen.");

@@ -27,6 +27,7 @@ import { approvers, loadApprovers } from "../lib/approvers";
 import { everyWhileVisible } from "../lib/visibility";
 import { Inbox, unreadCount } from "./Inbox";
 import { SwapOfferPopup } from "./SwapOffers";
+import { asLead } from "../lib/lead";
 
 export type Me = {
   id: string;
@@ -37,6 +38,8 @@ export type Me = {
   employment_details: { weekly_target_minutes: number; work_days_per_week: number } | null;
   /** false = ohne Zeiterfassung (z. B. Praktikum): nur Dienstplan, Aufgaben, Konto */
   time_tracking?: boolean;
+  /** Azubi mit Studioleitung (zählt in der App als „manager“) */
+  trainee_lead?: boolean;
 };
 export type Colleague = { id: string; first_name: string; last_name: string; home_location_id: string | null };
 
@@ -115,7 +118,7 @@ export function PortalApp(props: { stampToken?: string; pcToken?: string; qrToke
       setError("Für dieses Konto ist kein Mitarbeiter hinterlegt.");
       return setMe(null);
     }
-    const meData = profile.data as unknown as Me;
+    const meData = (await asLead(portalDb, profile.data as unknown as Me)) as Me;
     setMe(meData);
     // Ohne Zeiterfassung: kein Stempeln/Stunden/Tausch – direkt zu den Aufgaben
     if (meData.time_tracking === false) setTab((t) => (t === "stamp" || t === "hours" ? "tasks" : t));
