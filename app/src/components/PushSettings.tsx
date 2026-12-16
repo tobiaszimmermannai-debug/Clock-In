@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { disablePush, enablePush, pushState, type PushState } from "../lib/push";
 import { portalDb } from "../lib/supabase";
-import { LeadingIcon, Notice, Row, Section } from "./ui";
+import { LeadingIcon, Notice, Row, Section, Sheet } from "./ui";
 
 const TEXT: Record<PushState, string> = {
   on: "Eingeschaltet – Tausch, Dienstplan-Änderungen und Entscheidungen kommen direkt aufs Handy.",
@@ -64,5 +64,46 @@ export function PushHint() {
         subtitle={state === "off" ? "Damit du Tauschanfragen und Dienstplan-Änderungen sofort mitbekommst." : TEXT["ios-install"]}
         trailing={state === "off" ? <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void toggle(true)}>Einschalten</button> : undefined} />
     </Section>
+  );
+}
+
+const PROMPT_KEY = "clockin-push-prompt";
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+
+/** Abfrage beim Öffnen der App: einmal am Tag, solange Push aus ist („Später“ = morgen wieder fragen) */
+export function PushPrompt() {
+  const { state, busy, error, toggle } = usePush();
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(PROMPT_KEY) === today();
+    } catch {
+      return false;
+    }
+  });
+  const later = useCallback(() => {
+    try {
+      localStorage.setItem(PROMPT_KEY, today());
+    } catch {
+      /* ohne Speicher: nur für diese Sitzung ausblenden */
+    }
+    setHidden(true);
+  }, []);
+  if (hidden || (state !== "off" && state !== "ios-install")) return null;
+  return (
+    <Sheet title="Push-Nachrichten einschalten" onClose={later}
+      footer={
+        <div className="row-actions">
+          <button type="button" className="btn" onClick={later}>Später</button>
+          {state === "off" && (
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void toggle(true)}>Einschalten</button>
+          )}
+        </div>
+      }>
+      {error && <Notice tone="error">{error}</Notice>}
+      <p>
+        Damit du Erinnerungen an deine Schichten, kurzfristige Dienstplan-Änderungen und Tauschanfragen sofort aufs Handy bekommst.
+      </p>
+      {state === "ios-install" && <p className="muted small">{TEXT["ios-install"]}</p>}
+    </Sheet>
   );
 }

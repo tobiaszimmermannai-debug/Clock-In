@@ -27,6 +27,7 @@ import { approvers, loadApprovers } from "../lib/approvers";
 import { everyWhileVisible } from "../lib/visibility";
 import { Inbox, unreadCount } from "./Inbox";
 import { SwapOfferPopup } from "./SwapOffers";
+import { PushPrompt } from "../components/PushSettings";
 import { asLead } from "../lib/lead";
 
 export type Me = {
@@ -189,6 +190,7 @@ export function PortalApp(props: { stampToken?: string; pcToken?: string; qrToke
       {tab === "account" && <Account me={me} onLogout={logout} />}
       {tab === "inbox" && <Inbox meId={me.id} isLead={me.role === "manager"} onRead={refreshUnread} onOpenPlan={() => setTab("plan")} />}
       {me && !swapDone && !props.stampToken && !props.pcToken && !props.qrToken && <SwapOfferPopup meId={me.id} onDone={finishSwaps} />}
+      {me && swapDone && !(showReminder && tab !== "tasks") && !props.stampToken && !props.pcToken && !props.qrToken && <PushPrompt />}
       {showReminder && swapDone && tab !== "tasks" && (
         <Sheet title="Deine Aufgaben heute" onClose={closeReminder}>
           <TaskReminder
