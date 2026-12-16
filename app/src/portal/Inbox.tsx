@@ -10,7 +10,7 @@ import { SwapOfferList } from "./SwapOffers";
 
 type Item = { id: string; kind: string; title: string; body: string | null; created_at: string; read_at: string | null };
 
-const ICON: Record<string, IconName> = { swap: "swap", plan: "calendar", booking: "clock", overtime: "clock", vacation: "sun" };
+const ICON: Record<string, IconName> = { swap: "swap", plan: "calendar", booking: "clock", overtime: "clock", vacation: "sun", shift_reminder: "calendar" };
 
 /** Anzahl ungelesener Mitteilungen (0 bei Fehler oder älterer Datenbank) */
 export async function unreadCount(): Promise<number> {
@@ -58,8 +58,8 @@ export function Inbox(props: { meId: string; isLead: boolean; onRead: () => void
               leading={<LeadingIcon name={ICON[n.kind] ?? "info"} />}
               title={n.title}
               subtitle={<>{n.body}{n.body && <br />}<span className="muted">{fmtDay(berlinDate(n.created_at))} · {berlinTime(n.created_at)}</span></>}
-              chevron={n.kind === "plan" || n.kind === "swap"}
-              onClick={n.kind === "plan" || n.kind === "swap" ? props.onOpenPlan : undefined}
+              chevron={n.kind === "plan" || n.kind === "swap" || n.kind === "shift_reminder"}
+              onClick={n.kind === "plan" || n.kind === "swap" || n.kind === "shift_reminder" ? props.onOpenPlan : undefined}
             />
           ))}
         </Section>

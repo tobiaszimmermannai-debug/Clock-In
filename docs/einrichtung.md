@@ -161,6 +161,7 @@ Testeintrag danach löschen: `delete from public.time_logs where note = 'Test';`
 72. `supabase/migrations/20261212090000_blitzi_147_items.sql` (Blitzi: 147 Items – 5 neue Haustiere mit Klick-Animation)
 73. `supabase/migrations/20261212100000_auto_reject_12h.sql` (Überstunden / früher gegangen: nach 12 Std. ohne Entscheidung automatisch abgelehnt)
 74. `supabase/migrations/20261216090000_trainee_studio_lead.sql` (Azubis können Studioleitung sein – Dienstplan schreiben, Azubi-Stunden bleiben)
+75. `supabase/migrations/20261216100000_shift_reminder_24h.sql` (Push-Erinnerung 24 Std. vor Schichtbeginn)
 
 Danach `select jobname, schedule from cron.job;` → Zeilen `clockin-hourly` (Auto-Checkout, 18-Uhr-Abfrage,
 Wochenbericht) und `clockin-staffing` (Studio besetzt?). Fehlen sie: **Integrations → Cron** aktivieren und
