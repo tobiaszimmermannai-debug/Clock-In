@@ -271,6 +271,8 @@ export function Sheet(props: {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** ohne „Abbrechen“ oben (Schließen dann nur über die Buttons unten) */
+  noCancel?: boolean;
 }) {
   const { onClose } = props;
   useEffect(() => {
@@ -288,7 +290,7 @@ export function Sheet(props: {
     <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={typeof props.title === "string" ? props.title : undefined}>
         <div className="sheet-head">
-          <button type="button" className="btn btn-plain" onClick={onClose}>Abbrechen</button>
+          {props.noCancel ? <span /> : <button type="button" className="btn btn-plain" onClick={onClose}>Abbrechen</button>}
           <h2>{props.title}{props.subtitle && <span className="sub">{props.subtitle}</span>}</h2>
           <span />
         </div>

@@ -93,7 +93,7 @@ export function PushPrompt() {
   }, []);
   if (hidden || (state !== "off" && state !== "ios-install")) return null;
   return (
-    <Sheet title="Push-Nachrichten einschalten" onClose={later}
+    <Sheet title="Push-Nachrichten einschalten" onClose={later} noCancel
       footer={
         <div className="row-actions">
           <button type="button" className="btn" onClick={later}>Später</button>
