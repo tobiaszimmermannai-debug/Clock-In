@@ -1,4 +1,4 @@
-// Blitzis Items: 142 Stück (inkl. 23 Frisuren und 17 Blitzi-Farben), je Prestige (Stufe 30 erreicht) wählt man eines – es bleibt für immer.
+// Blitzis Items: 149 Stück (inkl. 23 Frisuren und 18 Blitzi-Farben), je Prestige (Stufe 30 erreicht) wählt man eines – es bleibt für immer.
 // Jedes Item ist eine eigene SVG-Zeichnung (keine Emojis am Körper) und sitzt an Ankerpunkten, die Blitzi je Stufe
 // neu berechnet (Kopf, Augen, Hände, Arme, Rumpf, Beine, Füße). Die Items entwickeln sich mit:
 // Stufe 1–7 einfach, ab 8 mit mehr Details, ab 20 größer/edler, Stufe 30 in Gold-Edition.
@@ -1239,6 +1239,30 @@ const COLORS: Item[] = [
   C("rainbow", "Regenbogen", { stops: ["#ff5a5a", "#ffa53a", "#ffe14d", "#5ad16b", "#4aa3ff", "#a86bff"], cream: "#ffffffcc", muscle: dark, vein: dark, tip: "#ffffff", abs: ["#ffffff33", "#ffffff55"] }),
   C("holo", "Hologramm", { stops: ["#ffb3f0", "#b3f0ff", "#fff7b3", "#c8b3ff"], diag: true, cream: "#ffffff", muscle: "#9a7bd6", vein: "#7a5bc6", tip: "#5ee7ff", abs: ["#ffffff55", "#ffffff88"] }),
   C("chrome", "Chrom", { stops: ["#f5f7fa", "#aab3c0", "#ffffff", "#7f8999"], diag: true, cream: "#ffffff", muscle: "#5b6575", vein: "#454e5c", tip: "#2f3640", abs: ["#d5dbe3", "#e8ecf1"] }),
+  C("bosnia", "Bosnien-Flagge", {
+    stops: ["#1d3fc4", "#002395"], cream: "#e8edff", muscle: "#7f9bff", vein: "#a9bcff", tip: "#fecb00", abs: ["#13309f", "#1d3fc4"],
+    // Gelbes Dreieck wie auf der Flagge, Sterne entlang der Diagonale – Stufe 8 mehr Sterne, 20 größer, 30 goldener Glanz
+    spots: (t) => {
+      // Flagge pro Stufe auf die Körperbreite zentriert: Dreieck links oben (0.27) bis rechts (0.77) wie im Original
+      const w = [230, 150, 240, 270][t];
+      const top = [-215, -235, -275, -295][t];
+      const cx = [-35, -30, -10, 0][t];
+      const [ax, ay, bx, by] = [cx - 0.2 * w, top, cx + 0.3 * w, 5];
+      const n = [7, 8, 9, 11][t];
+      const r = [7, 6, 8.5, 9][t];
+      return (
+        <g>
+          <path d={`M${ax} ${ay} H${bx} V${by}Z`} fill="#fecb00" />
+          {t === 3 && <path d={`M${ax} ${ay} L${bx} ${by}`} stroke={GOLD_D} strokeWidth="3" opacity="0.7" />}
+          {Array.from({ length: n }, (_, i) => {
+            const u = (i + 0.5) / n;
+            return <g key={i}>{star(ax + u * (bx - ax) - 13, ay + u * (by - ay) + 10, r, t === 3 ? "#fff8d6" : "#fff", t === 3 ? GOLD : "#fff", t === 3 ? 1.2 : 0)}</g>;
+          })}
+          {t === 3 && scatter(53, 10, (x, y, _r, i) => <g key={`s${i}`}>{sparkle(x, y, 3)}</g>)}
+        </g>
+      );
+    },
+  }),
   C("shadow", "Schattenblitz", { stops: ["#4a4a58", "#15151c"], cream: "#33333f", muscle: "#7a7a90", vein: "#9a9ab2", tip: "#ffe14d", abs: ["#3c3c4a", "#4a4a5a"] }),
 ];
 
@@ -2609,6 +2633,60 @@ const ITEMS_RAW: Item[] = [
   I("prop-doener", "Döner", "prop", "hand", ({ a, t, k }) => {
     const d = doener(t, k);
     return held(a, <g transform="translate(0 2)">{d.draw}</g>, d.over ? <g transform="translate(0 2)">{d.over}</g> : undefined, 1, 1.3);
+  }),
+  I("prop-flag-bih", "Bosnien-Fahne", "prop", "hand", ({ a, t, k }) => {
+    // Stufe 1 Holzstab, 8 größer, 20 Metallstab mit Kugel, 30 Gold mit Fransen und Glitzer
+    // Fahne muss ins Bild passen: rechts und oben begrenzen (bei hochgerissenen Armen kürzerer Stab, kleinere Fahne)
+    const hp = a.armPts[1];
+    const sc = Math.min(1.4, propScale(a));
+    const x0 = 1.5;
+    const W = Math.max(26, Math.min([38, 42, 46, 50][t], (137 - hp.hx) / sc - x0 - 6));
+    const H = W / 2;
+    const top = Math.max(-66 - t * 3, (-252 - hp.hy) / sc + 9);
+    const pole = t === 3 ? GOLD : t === 2 ? "#c9ced6" : "#a8743f";
+    const P = (fx: number, fy: number) => [x0 + fx * W, top + fy * H] as const;
+    const [ax, ay] = P(0.27, 0);
+    const [bx] = P(0.77, 0);
+    const [, cy] = P(0.77, 1);
+    // Sterne links unterhalb der Diagonale, oben und unten vom Fahnenrand angeschnitten
+    const stars = Array.from({ length: 9 }, (_, i) => {
+      const u = -0.06 + (i / 8) * 1.12;
+      const px = ax + u * (bx - ax) - H * 0.11;
+      const py = ay + u * (cy - ay) + H * 0.11;
+      return star(px, py, H * 0.075, "#fff", "#fff", 0);
+    });
+    const wave = `M${x0} ${top} C${x0 + W * 0.3} ${top - 3} ${x0 + W * 0.6} ${top + 3} ${x0 + W} ${top} V${top + H} C${x0 + W * 0.6} ${top + H + 3} ${x0 + W * 0.3} ${top + H - 3} ${x0} ${top + H}Z`;
+    return held(
+      a,
+      <g strokeLinejoin="round">
+        <defs>
+          <clipPath id={`${k}-fl`}>
+            <path d={wave} />
+          </clipPath>
+        </defs>
+        <rect x="-2" y={top - 4} width="4" height={-top + 18} rx="1.8" fill={pole} stroke={O} strokeWidth="1.6" />
+        {t >= 2 && <circle cx="0" cy={top - 5} r="3.4" fill={t === 3 ? GOLD : "#e3e6ea"} stroke={O} strokeWidth="1.4" />}
+        <g className="bi-flag">
+          <g clipPath={`url(#${k}-fl)`}>
+            <rect x={x0 - 1} y={top - 4} width={W + 2} height={H + 8} fill="#002395" />
+            <path d={`M${ax} ${top - 4} H${bx} V${cy + 4}Z`} fill="#fecb00" />
+            {stars}
+          </g>
+          {t === 3 && (
+            <path d={`M${x0 + W} ${top} V${top + H}`} stroke={GOLD} strokeWidth="2.6" strokeDasharray="1.2 1.2" />
+          )}
+          <path d={wave} fill="none" stroke={O} strokeWidth="1.6" />
+        </g>
+      </g>,
+      t === 3 ? (
+        <g>
+          {sparkle(x0 + W + 5, top - 4, 3.5)}
+          {sparkle(-7, top + 6, 2.6)}
+        </g>
+      ) : undefined,
+      1,
+      1.4,
+    );
   }),
 
   // ------------------------------------------------------------- Kleidung & Accessoires (18)

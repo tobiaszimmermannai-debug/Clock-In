@@ -122,3 +122,7 @@
 /* Schwebende Haustiere (wenn am Boden kein Platz mehr ist) */
 .bp-float { animation: bp-float 3.2s ease-in-out infinite; animation-delay: var(--bpf, 0s); }
 @keyframes bp-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+/* Fahne weht leicht */
+.bi-flag { animation: bi-flag 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 0% 50%; }
+@keyframes bi-flag { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-3deg) scaleX(0.96); } }
