@@ -68,20 +68,15 @@ export function PushHint() {
 }
 
 const PROMPT_KEY = "clockin-push-prompt";
-const EVERY_OPEN_UNTIL = "2026-12-27";
+const ASK_UNTIL = "2026-12-26";
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
 
-/** Abfrage beim Öffnen der App, solange Push aus ist: bis 27.12.2026 bei jedem Öffnen, danach einmal am Tag */
+/** Abfrage beim Öffnen der App, solange Push aus ist: bis einschließlich 26.12.2026 bei jedem Öffnen, ab 27.12.2026 nicht mehr */
 export function PushPrompt() {
   const { state, busy, error, toggle } = usePush();
   const [hidden, setHidden] = useState(() => {
-    // Aktion bis einschließlich 27.12.2026: bei jedem Öffnen fragen, danach einmal am Tag
-    if (today() <= EVERY_OPEN_UNTIL) return false;
-    try {
-      return localStorage.getItem(PROMPT_KEY) === today();
-    } catch {
-      return false;
-    }
+    // Aktion bis einschließlich 26.12.2026: bei jedem Öffnen fragen, ab 27.12.2026 gar nicht mehr
+    return today() > ASK_UNTIL;
   });
   const later = useCallback(() => {
     try {
