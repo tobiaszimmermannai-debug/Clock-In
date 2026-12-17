@@ -1,4 +1,4 @@
-// Blitzis Items: 149 Stück (inkl. 23 Frisuren und 18 Blitzi-Farben), je Prestige (Stufe 30 erreicht) wählt man eines – es bleibt für immer.
+// Blitzis Items: 152 Stück (inkl. 23 Frisuren und 18 Blitzi-Farben), je Prestige (Stufe 30 erreicht) wählt man eines – es bleibt für immer.
 // Jedes Item ist eine eigene SVG-Zeichnung (keine Emojis am Körper) und sitzt an Ankerpunkten, die Blitzi je Stufe
 // neu berechnet (Kopf, Augen, Hände, Arme, Rumpf, Beine, Füße). Die Items entwickeln sich mit:
 // Stufe 1–7 einfach, ab 8 mit mehr Details, ab 20 größer/edler, Stufe 30 in Gold-Edition.
@@ -465,6 +465,35 @@ function lenses(a: Anchors, shape: (cx: number, cy: number) => string, fill: str
 const rr = (cx: number, cy: number, w: number, h: number, r: number) =>
   `M${cx - w / 2 + r} ${cy - h / 2} H${cx + w / 2 - r} Q${cx + w / 2} ${cy - h / 2} ${cx + w / 2} ${cy - h / 2 + r} V${cy + h / 2 - r} Q${cx + w / 2} ${cy + h / 2} ${cx + w / 2 - r} ${cy + h / 2} H${cx - w / 2 + r} Q${cx - w / 2} ${cy + h / 2} ${cx - w / 2} ${cy + h / 2 - r} V${cy - h / 2 + r} Q${cx - w / 2} ${cy - h / 2} ${cx - w / 2 + r} ${cy - h / 2}Z`;
 const circ = (cx: number, cy: number, r: number) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+
+// Läufer-Schildbrille: ein durchgehendes Verspiegelungsglas, oben Rahmen, unten randlos, Nasen-Aussparung
+const runShield = (a: Anchors, k: string, t: number, frame: string, stops: string[], accent?: string) => {
+  const { x, y } = a.eye;
+  const L = x + 14, top = y - 10, bot = y + 8;
+  const g = stops;
+  return (
+    <g>
+      <defs>
+        <linearGradient id={`${k}-rs`} x1="0" y1="0" x2="1" y2="0.6">
+          {g.map((c, i) => <stop key={i} offset={i / (g.length - 1)} stopColor={c} />)}
+        </linearGradient>
+      </defs>
+      {temples(a, t === 3 ? GOLD : frame, 2.6)}
+      <path
+        d={`M${-L} ${top + 1} Q0 ${top - 3} ${L} ${top + 1} L${L - 2} ${bot - 3} Q${x + 6} ${bot + 3} 4.5 ${y + 3} Q0 ${y - 1} -4.5 ${y + 3} Q${-x - 6} ${bot + 3} ${-L + 2} ${bot - 3}Z`}
+        fill={`url(#${k}-rs)`}
+        stroke="#2a2a30"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d={`M${-L - 1} ${top + 1.5} Q0 ${top - 3.5} ${L + 1} ${top + 1.5}`} fill="none" stroke={t === 3 ? GOLD : frame} strokeWidth={t >= 2 ? 4.2 : 3.4} strokeLinecap="round" />
+      {t >= 1 && <path d={`M-3 ${top - 0.6} H3`} stroke={accent ?? "#2a2a30"} strokeWidth="2.2" strokeLinecap="round" />}
+      <path d={`M${-x - 6} ${top + 4} l7 -1 M${x - 3} ${top + 3.4} l6 0`} stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity="0.75" />
+      {t >= 2 && <path d={`M${-x - 2} ${bot - 4} l4 -5 M${x + 1} ${bot - 4} l4 -5`} stroke="#fff" strokeWidth="1.1" strokeLinecap="round" opacity="0.5" />}
+      {t === 3 && sparkle(L - 1, top - 2, 3, GOLD_L)}
+    </g>
+  );
+};
 
 // ---------------------------------------------------------------------------------------------
 // Tattoos (Tinte auf dem Oberarm)
@@ -1523,7 +1552,7 @@ const ITEMS_RAW: Item[] = [
     </>
   ), "bp-breathe", 1.05, 13)),
 
-  // ------------------------------------------------------------- Brillen (10)
+  // ------------------------------------------------------------- Brillen (13)
   I("glasses-sun", "Klassische Sonnenbrille", "glasses", "eyes", ({ a, t }) => ({
     front: (
       <g>
@@ -1558,6 +1587,15 @@ const ITEMS_RAW: Item[] = [
       ),
     };
   }),
+  I("glasses-run-pink", "Läuferbrille Pink", "glasses", "eyes", ({ a, k, t }) => ({
+    front: runShield(a, k, t, "#f4f4f6", ["#e9b3d9", "#d98ad0", "#c9a36a"], "#d98ad0"),
+  })),
+  I("glasses-run-rainbow", "Läuferbrille Regenbogen", "glasses", "eyes", ({ a, k, t }) => ({
+    front: runShield(a, k, t, "#1d1d22", ["#ff5a3c", "#ffd43b", "#4cd964", "#3b8bff", "#a855f7"], "#ff5a3c"),
+  })),
+  I("glasses-run-rose", "Läuferbrille Rosé", "glasses", "eyes", ({ a, k, t }) => ({
+    front: runShield(a, k, t, "#f2b8c6", ["#d9a08f", "#b9766b", "#8a5a52"], "#1d1d22"),
+  })),
   I("glasses-heart", "Herzbrille", "glasses", "eyes", ({ a, t }) => ({
     front: lenses(a, (cx, cy) => heart(cx, cy - 0.5, 1.25), "#ff5c93", t === 3 ? GOLD : "#d61f69", 2.2),
   })),
